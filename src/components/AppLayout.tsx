@@ -591,23 +591,9 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       </div>
 
       {/* ============================================================
-          ARCHITECTURAL EDITORIAL PAGE HEADER + FULL-WIDTH WORKSPACE
+          FULL-WIDTH WORKSPACE CONTENT
           ============================================================ */}
-      <main id="main-content" className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-14">
-        <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-black/[0.07] dark:border-white/[0.07]">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{title}</h1>
-            {subtitle && <p className="text-xs sm:text-sm opacity-60 mt-0.5">{subtitle}</p>}
-          </div>
-          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono opacity-50">
-            <span>Alt+1..5 navegar</span>
-            <span>•</span>
-            <span>Alt+R radar</span>
-            <span>•</span>
-            <span>⌘K buscar</span>
-          </div>
-        </div>
-
+      <main id="main-content" className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-16">
         {children}
       </main>
 
