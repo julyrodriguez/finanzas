@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef, Fragment } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { AppLayout } from "@/components/AppLayout";
 import { getFirebaseDb, isFirestoreDisabled, handleFirestoreError } from "@/lib/firebase";
@@ -85,7 +86,9 @@ import {
   PackageCheck,
   Package,
   LayoutGrid,
-  List
+  List,
+  Percent,
+  MessageSquare
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { fetchLiveBnaDolar, getCachedBnaDolar } from "@/lib/bnaService";
@@ -232,6 +235,7 @@ const DEFAULT_UNITS = [
 ];
 
 export default function CotizacionesPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const isOrdenesUser = Boolean(
     user?.email?.toLowerCase().startsWith("ordenes") ||
@@ -406,6 +410,7 @@ export default function CotizacionesPage() {
       lastDateStr: string;
       bestProviderName: string;
       bestQuoteName: string;
+      historyPoints: { priceARS: number; ts: number }[];
     }
     const map = new Map<string, CatalogEntry>();
 
@@ -444,10 +449,12 @@ export default function CotizacionesPage() {
               lastDateStr: dateStr,
               bestProviderName: prov.name || "Proveedor",
               bestQuoteName: sq.name || "Cotización",
+              historyPoints: [{ priceARS: unitARS, ts }],
             });
           } else {
             existing.quotesCount += 1;
             existing.sumUnitARS += unitARS;
+            existing.historyPoints.push({ priceARS: unitARS, ts });
             if (unitARS < existing.minUnitARS) {
               existing.minUnitARS = unitARS;
               existing.minUnitUSD = unitUSD;
@@ -5062,6 +5069,46 @@ export default function CotizacionesPage() {
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <motion.button
                         whileTap={{ scale: 0.95 }}
+                        onClick={() => {
+                          const totalBC = bestCostData?.totalBC || 0;
+                          if (totalBC <= 0) return;
+                          const totalARS =
+                            baseCurrency === "USD"
+                              ? Math.round(totalBC * (exchangeRate || 1400))
+                              : Math.round(totalBC);
+                          router.push(`/distribucion?monto=${encodeURIComponent(String(totalARS))}`);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30 font-bold text-xs cursor-pointer transition-colors"
+                        title="Enviar el total del ganador directo a Distribución por complejos"
+                      >
+                        <Percent className="w-3.5 h-3.5 text-teal-400" />
+                        <span>Distribuir</span>
+                      </motion.button>
+
+                      {secondBest && bestCostData && (
+                        <motion.button
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => {
+                            const secondProv = providers.find((p) => p.id === secondBest.providerId);
+                            const targetTotal = formatCurrencyValue(bestCostData.totalBC, baseCurrency);
+                            const pctGap = savingsPct > 0 ? `${savingsPct}%` : "un margen competitivo";
+                            const msg = `Hola equipo de ${secondProv?.name || "Proveedor"}, ¿cómo están?\n\nEstamos cerrando la adjudicación de "${quoteName}". Su propuesta nos gusta, pero actualmente tenemos una oferta competidora ${pctGap} por debajo (en torno a ${targetTotal}).\n\n¿Existe posibilidad de revisar un descuento o igualar ese valor para cerrar la orden de compra hoy con ustedes?\n\n¡Muchas gracias!`;
+                            navigator.clipboard.writeText(msg);
+                            showToast(
+                              `Mensaje de contraoferta para ${secondProv?.name || "2° proveedor"} copiado al portapapeles`,
+                              "success"
+                            );
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 border border-white/15 font-bold text-xs cursor-pointer transition-colors"
+                          title="Generar y copiar mensaje de negociación / contraoferta para el 2° proveedor"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Contraoferta</span>
+                        </motion.button>
+                      )}
+
+                      <motion.button
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => setIsMinutaModalOpen(true)}
                         className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 font-bold text-xs cursor-pointer transition-colors"
                         title="Generar Minuta de Adjudicación formal para imprimir o guardar en PDF"
@@ -6709,6 +6756,7 @@ export default function CotizacionesPage() {
                       <th className="py-3 px-4">Insumo / Ítem</th>
                       <th className="py-3 px-3 text-center">Unidad</th>
                       <th className="py-3 px-3 text-center">Cotizaciones</th>
+                      <th className="py-3 px-4 text-center">Tendencia / Δ%</th>
                       <th className="py-3 px-4 text-right">Mejor Precio Unit.</th>
                       <th className="py-3 px-4 text-right">Promedio Unit.</th>
                       <th className="py-3 px-4">Mejor Proveedor Histórico</th>
@@ -6733,6 +6781,55 @@ export default function CotizacionesPage() {
                           </td>
                           <td className="py-3 px-3 text-center font-mono text-indigo-300 font-bold">
                             {entry.quotesCount}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {(() => {
+                              const pts = [...(entry.historyPoints || [])].sort((a, b) => a.ts - b.ts);
+                              if (pts.length < 2) {
+                                return <span className="text-[10px] text-zinc-500 font-mono">1 dato</span>;
+                              }
+                              const first = pts[0].priceARS;
+                              const last = pts[pts.length - 1].priceARS;
+                              const deltaPct = first > 0 ? Math.round(((last - first) / first) * 100) : 0;
+                              const vals = pts.map((p) => p.priceARS);
+                              const minV = Math.min(...vals);
+                              const maxV = Math.max(...vals);
+                              const range = maxV - minV || 1;
+                              const svgPoints = vals
+                                .map((v, i) => {
+                                  const x = (i / (vals.length - 1)) * 56 + 2;
+                                  const y = 18 - ((v - minV) / range) * 14;
+                                  return `${x.toFixed(1)},${y.toFixed(1)}`;
+                                })
+                                .join(" ");
+                              const strokeColor =
+                                deltaPct > 5 ? "#fb7185" : deltaPct < -5 ? "#34d399" : "#94a3b8";
+                              return (
+                                <div className="inline-flex items-center gap-2">
+                                  <svg width="60" height="22" className="overflow-visible">
+                                    <polyline
+                                      fill="none"
+                                      stroke={strokeColor}
+                                      strokeWidth="1.8"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      points={svgPoints}
+                                    />
+                                  </svg>
+                                  <span
+                                    className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                                      deltaPct > 5
+                                        ? "bg-rose-500/15 text-rose-300"
+                                        : deltaPct < -5
+                                        ? "bg-emerald-500/15 text-emerald-300"
+                                        : "bg-white/[0.05] text-zinc-400"
+                                    }`}
+                                  >
+                                    {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="py-3 px-4 text-right font-mono">
                             <div className="font-bold text-emerald-400">

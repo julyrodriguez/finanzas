@@ -11,6 +11,7 @@ import { CotizacionesTicker } from "@/components/CotizacionesTicker";
 import { HomeSearchModal } from "@/components/home/HomeSearchModal";
 import { CotizacionDetailModal } from "@/components/cotizaciones/CotizacionDetailModal";
 import { AgentGlobalWidget } from "@/components/agent/AgentGlobalWidget";
+import { RadarOperativoDrawer } from "@/components/RadarOperativoDrawer";
 import { markFirestoreDisabled } from "@/lib/firebase";
 import { fetchLiveBnaDolar, BnaDolarData } from "@/lib/bnaService";
 import {
@@ -36,6 +37,7 @@ import {
   ArrowRight,
   RefreshCw,
   Crown,
+  Radar,
 } from "lucide-react";
 
 interface AppLayoutProps {
@@ -58,10 +60,12 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const [bnaDolar, setBnaDolar] = useState<BnaDolarData | null>(null);
   const [refreshingBna, setRefreshingBna] = useState(false);
 
-  // Global Command Palette (⌘K)
+  // Global Command Palette (⌘K) & Radar Operativo (Alt+R)
   const [commandOpen, setCommandOpen] = useState(false);
   const [openedByShortcut, setOpenedByShortcut] = useState(false);
   const [selectedQuoteFromSearch, setSelectedQuoteFromSearch] = useState<any | null>(null);
+  const [radarOpen, setRadarOpen] = useState(false);
+  const [radarAlerts, setRadarAlerts] = useState(0);
 
   // Universal Dropzone state
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -96,18 +100,41 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     return () => clearInterval(interval);
   }, []);
 
-  // Global ⌘K / Ctrl+K shortcut
+  // Global ⌘K / Ctrl+K + Alt+R (Radar) + Alt+1..5 module shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpenedByShortcut(true);
         setCommandOpen((prev) => !prev);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const key = e.key.toLowerCase();
+        if (key === "r") {
+          e.preventDefault();
+          setRadarOpen((prev) => !prev);
+        } else if (key === "1") {
+          e.preventDefault();
+          router.push("/cotizaciones");
+        } else if (key === "2") {
+          e.preventDefault();
+          router.push("/pendientes");
+        } else if (key === "3") {
+          e.preventDefault();
+          router.push("/proveedores");
+        } else if (key === "4") {
+          e.preventDefault();
+          router.push("/distribucion");
+        } else if (key === "5") {
+          e.preventDefault();
+          router.push("/calculadora");
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [router]);
 
   // Global Drag & Drop detection
   useEffect(() => {
@@ -645,6 +672,32 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
 
           {/* Right Utilities: Live BNA Pill + Command Search + Theme Switcher */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Radar Operativo Button (Alertas + Ahorro + Express) */}
+            {!isOrdenesUser && !publicRoute && (
+              <button
+                type="button"
+                onClick={() => setRadarOpen(true)}
+                title="Abrir Radar Operativo: alertas, ahorro y herramientas express (Alt+R)"
+                className={`h-9 px-2.5 sm:px-3 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
+                  radarAlerts > 0
+                    ? "bg-amber-500/12 hover:bg-amber-500/20 border-amber-500/35 text-amber-200"
+                    : "bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-zinc-300 hover:text-white"
+                }`}
+              >
+                <Radar
+                  className={`w-3.5 h-3.5 ${
+                    radarAlerts > 0 ? "text-amber-400 animate-pulse" : "text-emerald-400"
+                  }`}
+                />
+                <span className="hidden lg:inline">Radar</span>
+                {radarAlerts > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-zinc-950 font-mono font-extrabold text-[10px]">
+                    {radarAlerts}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Live BNA Dolar Pill */}
             <button
               type="button"
@@ -884,6 +937,16 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           </div>
         )}
       </AnimatePresence>
+
+      {/* Radar Operativo Slide-Over Drawer */}
+      {!publicRoute && !isOrdenesUser && (
+        <RadarOperativoDrawer
+          isOpen={radarOpen}
+          onClose={() => setRadarOpen(false)}
+          bnaVenta={bnaDolar?.venta || 1400}
+          onAlertCountChange={setRadarAlerts}
+        />
+      )}
 
       {/* Asistente Global */}
       {!publicRoute && !isOrdenesUser && <AgentGlobalWidget />}
