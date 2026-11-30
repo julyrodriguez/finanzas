@@ -164,7 +164,7 @@ export function CotizacionDetailModal({ quote, onClose, readOnly = false }: Coti
     const qId = quote.id || quote.firebaseId || quote._id;
     if (qId) {
       try {
-        await syncCotizacionToMongo({ id: qId, entregado: next, entregadoAt: fecha });
+        await syncCotizacionToMongo({ ...quote, id: qId, entregado: next, entregadoAt: fecha });
         const db = getFirebaseDb();
         if (db && !String(qId).startsWith("local-")) {
           await setDoc(
