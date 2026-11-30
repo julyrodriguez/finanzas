@@ -566,12 +566,20 @@ export default function CotizacionesPage() {
     }, 0);
   }, []);
 
-  // Sincronizar creador con el usuario autenticado cuando está vacío
+  // Sincronizar creador con el usuario autenticado y filtrar por defecto las cotizaciones propias
+  const hasInitializedCreatorFilterRef = useRef(false);
   useEffect(() => {
     if (user && (!quoteCreatedBy || quoteCreatedBy === "Usuario")) {
       setQuoteCreatedBy(resolveUserDisplayName(user));
     }
-  }, [user, quoteCreatedBy]);
+    if (user && !isOrdenesUser && !hasInitializedCreatorFilterRef.current) {
+      hasInitializedCreatorFilterRef.current = true;
+      const myLabel = formatCreatorName(resolveUserDisplayName(user)).toLowerCase();
+      if (myLabel && myLabel !== "sin creador" && myLabel !== "usuario") {
+        setFilterCreator(myLabel);
+      }
+    }
+  }, [user, quoteCreatedBy, isOrdenesUser]);
 
   // Cerrar el popover rápido de asignación de área o creador al hacer clic afuera
   useEffect(() => {

@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { AppLayout } from "@/components/AppLayout";
 import { getFirebaseDb, isFirestoreDisabled, handleFirestoreError } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { isCreatedByUser } from "@/lib/cotizacionesUtils";
 import {
   collection,
   doc,
@@ -205,6 +206,7 @@ export default function PendientesPage() {
 
   // Filter & Search
   const router = useRouter();
+  const [filterOwner, setFilterOwner] = useState<"mios" | "todos">("mios");
   const [filterStatus, setFilterStatus] = useState<"pendientes" | "completados" | "todos">("pendientes");
   const [filterPriority, setFilterPriority] = useState<"todas" | "alta" | "media" | "baja">("todas");
   const [sortBy, setSortBy] = useState<"prioridad" | "fechaLimite" | "recientes">("prioridad");
@@ -340,14 +342,20 @@ export default function PendientesPage() {
     loadData();
   }, [loadData]);
 
+  // Base items scoped by owner ("mios" by default so each user sees their own)
+  const scopedItems = useMemo(() => {
+    if (filterOwner === "todos" || !user) return items;
+    return items.filter((i) => isCreatedByUser(i.creadoPor, user));
+  }, [items, filterOwner, user]);
+
   // Derived counts
-  const pendingCount = useMemo(() => items.filter((i) => !i.completado).length, [items]);
-  const completedCount = useMemo(() => items.filter((i) => i.completado).length, [items]);
-  const totalCount = items.length;
+  const pendingCount = useMemo(() => scopedItems.filter((i) => !i.completado).length, [scopedItems]);
+  const completedCount = useMemo(() => scopedItems.filter((i) => i.completado).length, [scopedItems]);
+  const totalCount = scopedItems.length;
 
   // Filtered & sorted items
   const filteredItems = useMemo(() => {
-    let list = items;
+    let list = scopedItems;
 
     if (filterStatus === "pendientes") {
       list = list.filter((i) => !i.completado);
@@ -394,7 +402,7 @@ export default function PendientesPage() {
       if (wa !== wb) return wa - wb;
       return getTimestampSeconds(b.createdAt) - getTimestampSeconds(a.createdAt);
     });
-  }, [items, filterStatus, filterPriority, quickFilter, sortBy, searchQuery]);
+  }, [scopedItems, filterStatus, filterPriority, quickFilter, sortBy, searchQuery]);
 
   // KPI Counters for quick summary bar
   const kpiStats = useMemo(() => {
@@ -402,7 +410,7 @@ export default function PendientesPage() {
     let vencidos = 0;
     let venceHoy = 0;
     let alta = 0;
-    items.forEach((i) => {
+    scopedItems.forEach((i) => {
       if (i.completado) return;
       if (i.prioridad === "alta") alta++;
       if (i.fechaLimite) {
@@ -411,7 +419,7 @@ export default function PendientesPage() {
       }
     });
     return { vencidos, venceHoy, alta };
-  }, [items]);
+  }, [scopedItems]);
 
   // Quick add step inline directly from card
   const handleQuickAddStep = async (pendienteId: string) => {
@@ -1047,8 +1055,35 @@ export default function PendientesPage() {
 
         {/* CONTROLS: Segmented Tabs & Search */}
         <section className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {/* Segmented Filter Pills with Motion layoutId */}
-          <div className="inline-flex p-1 bg-[#090d18] border border-white/[0.08] rounded-xl self-start">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Owner Scope Pill ("Míos" por defecto / "Todos") */}
+            <div className="inline-flex p-1 bg-[#090d18] border border-white/[0.08] rounded-xl self-start">
+              <button
+                type="button"
+                onClick={() => setFilterOwner("mios")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                  filterOwner === "mios"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Míos
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterOwner("todos")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                  filterOwner === "todos"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Todos ({items.length})
+              </button>
+            </div>
+
+            {/* Segmented Filter Pills with Motion layoutId */}
+            <div className="inline-flex p-1 bg-[#090d18] border border-white/[0.08] rounded-xl self-start">
             {(
               [
                 { id: "pendientes", label: "En Curso", count: pendingCount },
@@ -1087,6 +1122,7 @@ export default function PendientesPage() {
                 </button>
               );
             })}
+            </div>
           </div>
 
           {/* Search & Priority Selector */}

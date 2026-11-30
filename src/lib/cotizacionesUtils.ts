@@ -87,3 +87,40 @@ export function resolveUserDisplayName(user: any): string {
   }
   return "Usuario";
 }
+
+function stripAccents(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Determina si un registro (cotización o pendiente) fue creado por el usuario autenticado actual,
+ * contemplando formatos de email, prefijo, displayName y acentos.
+ */
+export function isCreatedByUser(rawCreator: string | undefined | null, user: any): boolean {
+  if (!user || !rawCreator || !rawCreator.trim()) return false;
+
+  const creatorFormatted = stripAccents(formatCreatorName(rawCreator));
+  const creatorRaw = stripAccents(rawCreator);
+  const creatorPrefix = rawCreator.includes("@")
+    ? stripAccents(rawCreator.split("@")[0])
+    : creatorRaw;
+
+  const userDisplay = stripAccents(resolveUserDisplayName(user));
+  const userEmail = user.email ? stripAccents(user.email) : "";
+  const userPrefix = user.email ? stripAccents(user.email.split("@")[0]) : "";
+  const userFormattedEmail = user.email ? stripAccents(formatCreatorName(user.email)) : "";
+
+  const userTokens = new Set(
+    [userDisplay, userEmail, userPrefix, userFormattedEmail].filter(Boolean)
+  );
+
+  return (
+    userTokens.has(creatorFormatted) ||
+    userTokens.has(creatorRaw) ||
+    userTokens.has(creatorPrefix)
+  );
+}

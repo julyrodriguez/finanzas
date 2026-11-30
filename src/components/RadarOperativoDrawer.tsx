@@ -33,6 +33,8 @@ import { getFirebaseDb, isFirestoreDisabled } from "@/lib/firebase";
 import { doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { INITIAL_COMPLEJOS, OFICINA_CENTRAL } from "@/lib/complejos";
 import { toast } from "@/context/ToastContext";
+import { useAuth } from "@/context/AuthContext";
+import { isCreatedByUser } from "@/lib/cotizacionesUtils";
 
 interface RadarOperativoDrawerProps {
   isOpen: boolean;
@@ -73,6 +75,8 @@ export function RadarOperativoDrawer({
   onAlertCountChange,
 }: RadarOperativoDrawerProps) {
   const router = useRouter();
+  const { user } = useAuth();
+  const [scope, setScope] = useState<"mios" | "equipo">("mios");
   const [activeTab, setActiveTab] = useState<"alertas" | "pulso" | "herramientas">("alertas");
   const [loading, setLoading] = useState(false);
   const [quotes, setQuotes] = useState<any[]>([]);
@@ -131,13 +135,22 @@ export function RadarOperativoDrawer({
     const nowSec = Math.floor(Date.now() / 1000);
     const sevenDaysSec = 7 * 24 * 60 * 60;
 
+    const scopedQuotes =
+      scope === "mios" && user
+        ? quotes.filter((q) => isCreatedByUser(q.createdBy, user))
+        : quotes;
+    const scopedPendientes =
+      scope === "mios" && user
+        ? pendientes.filter((p) => isCreatedByUser(p.creadoPor, user))
+        : pendientes;
+
     // 1. Urgent Pendientes (overdue or today)
-    const urgentPendientes = pendientes
+    const urgentPendientes = scopedPendientes
       .filter((p) => !p.completado && p.fechaLimite && p.fechaLimite <= todayStr)
       .sort((a, b) => String(a.fechaLimite).localeCompare(String(b.fechaLimite)));
 
     // 2. Finalized/Awarded quotes NOT delivered yet
-    const pendingDelivery = quotes
+    const pendingDelivery = scopedQuotes
       .filter((q) => {
         const isFin = q.status === "finalizada" || Boolean(q.isFinalized);
         return isFin && !q.entregado;
@@ -145,7 +158,7 @@ export function RadarOperativoDrawer({
       .slice(0, 12);
 
     // 3. Stale drafts (>7 days old)
-    const staleDrafts = quotes
+    const staleDrafts = scopedQuotes
       .filter((q) => {
         const st = (q.status || (q.isFinalized ? "finalizada" : "borrador")).toLowerCase();
         if (st !== "borrador") return false;
@@ -161,7 +174,7 @@ export function RadarOperativoDrawer({
     let totalDelivered = 0;
     const winnerCounts: Record<string, number> = {};
 
-    quotes.forEach((q) => {
+    scopedQuotes.forEach((q) => {
       const isFin = q.status === "finalizada" || Boolean(q.isFinalized);
       if (isFin) totalFinalized++;
       if (q.entregado) totalDelivered++;
@@ -218,7 +231,7 @@ export function RadarOperativoDrawer({
       topProviders,
       alertCount: urgentPendientes.length + pendingDelivery.length,
     };
-  }, [quotes, pendientes, bnaVenta]);
+  }, [quotes, pendientes, bnaVenta, scope, user]);
 
   useEffect(() => {
     onAlertCountChange?.(intelligence.alertCount);
@@ -364,8 +377,31 @@ export function RadarOperativoDrawer({
               </div>
             </div>
 
-            {/* Segmented Tabs */}
-            <div className="px-4 pt-3 pb-2 border-b border-white/8">
+            {/* Segmented Tabs + Scope Switch */}
+            <div className="px-4 pt-3 pb-2 border-b border-white/8 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-zinc-400 font-medium">Mostrando:</span>
+                <div className="inline-flex p-0.5 rounded-lg bg-white/[0.04] border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setScope("mios")}
+                    className={`px-2.5 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                      scope === "mios" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Mis registros
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScope("equipo")}
+                    className={`px-2.5 py-0.5 rounded-md font-bold transition-colors cursor-pointer ${
+                      scope === "equipo" ? "bg-emerald-600 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Todo el equipo
+                  </button>
+                </div>
+              </div>
               <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/8">
                 {(
                   [
