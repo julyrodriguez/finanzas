@@ -199,6 +199,7 @@ export default function PendientesPage() {
   // Filter & Search
   const [filterStatus, setFilterStatus] = useState<"pendientes" | "completados" | "todos">("pendientes");
   const [filterPriority, setFilterPriority] = useState<"todas" | "alta" | "media" | "baja">("todas");
+  const [sortBy, setSortBy] = useState<"prioridad" | "fechaLimite" | "recientes">("prioridad");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Modals
@@ -356,15 +357,22 @@ export default function PendientesPage() {
       );
     }
 
-    // Sort: priority (alta > media > baja), then date descending
+    // Sort by selected criteria
     const pWeight = { alta: 0, media: 1, baja: 2 };
     return [...list].sort((a, b) => {
+      if (sortBy === "fechaLimite") {
+        const da = a.fechaLimite ? new Date(a.fechaLimite).getTime() : Number.MAX_SAFE_INTEGER;
+        const db = b.fechaLimite ? new Date(b.fechaLimite).getTime() : Number.MAX_SAFE_INTEGER;
+        if (da !== db) return da - db;
+      } else if (sortBy === "recientes") {
+        return getTimestampSeconds(b.createdAt) - getTimestampSeconds(a.createdAt);
+      }
       const wa = pWeight[a.prioridad] ?? 1;
       const wb = pWeight[b.prioridad] ?? 1;
       if (wa !== wb) return wa - wb;
       return getTimestampSeconds(b.createdAt) - getTimestampSeconds(a.createdAt);
     });
-  }, [items, filterStatus, filterPriority, searchQuery]);
+  }, [items, filterStatus, filterPriority, sortBy, searchQuery]);
 
   // Handle open edit modal
   const openEditModal = (item: Pendiente) => {
@@ -868,12 +876,23 @@ export default function PendientesPage() {
             <select
               value={filterPriority}
               onChange={(e) => setFilterPriority(e.target.value as any)}
-              className="bg-[#090d18] border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-300 outline-none cursor-pointer focus:border-indigo-500"
+              className="bg-[#090d18] border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-300 outline-none cursor-pointer focus:border-emerald-500"
             >
               <option value="todas">Prioridad: Todas</option>
               <option value="alta">Alta</option>
               <option value="media">Media</option>
               <option value="baja">Baja</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className="bg-[#090d18] border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-300 outline-none cursor-pointer focus:border-emerald-500"
+              title="Ordenar pendientes"
+            >
+              <option value="prioridad">Orden: Prioridad</option>
+              <option value="fechaLimite">Orden: Vencimiento</option>
+              <option value="recientes">Orden: Recientes</option>
             </select>
           </div>
         </section>
@@ -1641,7 +1660,7 @@ export default function PendientesPage() {
                     <div className="space-y-1">
                       <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-indigo-400" />
-                        <span>Fecha Límite (Calendario)</span>
+                        <span>Fecha Límite (Opcional)</span>
                       </label>
                       <input
                         type="date"

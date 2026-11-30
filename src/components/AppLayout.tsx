@@ -12,31 +12,30 @@ import { HomeSearchModal } from "@/components/home/HomeSearchModal";
 import { CotizacionDetailModal } from "@/components/cotizaciones/CotizacionDetailModal";
 import { AgentGlobalWidget } from "@/components/agent/AgentGlobalWidget";
 import { markFirestoreDisabled } from "@/lib/firebase";
+import { fetchLiveBnaDolar, BnaDolarData } from "@/lib/bnaService";
 import {
-  TrendingUp,
-  ShieldCheck,
   Building2,
   Menu,
   X,
   LogOut,
   Loader2,
   Percent,
-  Calendar,
   Calculator,
   ClipboardList,
   Scale,
-  FileUp,
   Moon,
+  Sun,
   Sparkles,
   PanelLeftClose,
   PanelLeft,
-  Home,
   Briefcase,
   Search,
   UploadCloud,
   FileText,
   FileSpreadsheet,
   ArrowRight,
+  RefreshCw,
+  Crown,
 } from "lucide-react";
 
 interface AppLayoutProps {
@@ -49,11 +48,15 @@ interface AppLayoutProps {
 export function AppLayout({ title, subtitle, children, publicRoute = false }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
+  const [isPinned, setIsPinned] = useState(true);
   const isExpanded = isPinned || isHovered;
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme, toggleTheme } = useTheme();
+
+  // Live BNA USD rate in top command bar
+  const [bnaDolar, setBnaDolar] = useState<BnaDolarData | null>(null);
+  const [refreshingBna, setRefreshingBna] = useState(false);
 
   // Global Command Palette (⌘K)
   const [commandOpen, setCommandOpen] = useState(false);
@@ -63,9 +66,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   // Universal Dropzone state
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
-  const [uploadingTemporal, setUploadingTemporal] = useState(false);
   const dragCounterRef = useRef(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -76,6 +77,23 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     } catch {
       // ignore
     }
+  }, []);
+
+  // Load live BNA USD rate on mount & every 5 min
+  const loadBnaRate = async (force = false) => {
+    if (force) setRefreshingBna(true);
+    try {
+      const data = await fetchLiveBnaDolar(force);
+      if (data) setBnaDolar(data);
+    } finally {
+      if (force) setRefreshingBna(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBnaRate(false);
+    const interval = setInterval(() => loadBnaRate(true), 5 * 60 * 1000);
+    return () => clearInterval(interval);
   }, []);
 
   // Global ⌘K / Ctrl+K shortcut
@@ -91,7 +109,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // Global Drag & Drop detection for Universal Inbox
+  // Global Drag & Drop detection
   useEffect(() => {
     const hasFiles = (e: DragEvent) =>
       Array.from(e.dataTransfer?.types || []).includes("Files");
@@ -147,7 +165,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
 
     const onDrop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
-      // Avoid intercepting if dropped directly on an explicit input[type=file] or inside a page modal with its own drop handler
       const target = e.target as HTMLElement | null;
       if (target?.closest("[data-local-dropzone='true']")) {
         dragCounterRef.current = 0;
@@ -182,29 +199,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     };
   }, []);
 
-  const handleUploadToTemporal = async (file: File) => {
-    setUploadingTemporal(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("https://apivacas.jariel.com.ar/api/temporal/upload", {
-        method: "POST",
-        body: formData,
-      });
-      if (!res.ok) throw new Error("Error al subir archivo");
-      toast.success("Archivo subido a Temporal", `${file.name} ya está disponible para compartir`);
-      setDroppedFile(null);
-      router.push("/temporal");
-    } catch {
-      toast.error("No se pudo subir directo", "Redirigiendo a Temporal...");
-      setDroppedFile(null);
-      router.push("/temporal");
-    } finally {
-      setUploadingTemporal(false);
-    }
-  };
-
-  // Escudo global a nivel de layout para prevenir que errores de cuota de Firestore rompan la pantalla
+  // Global Firestore quota guard
   useEffect(() => {
     const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
       const reason = event?.reason;
@@ -221,7 +216,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           event.stopImmediatePropagation?.();
         } catch {}
         markFirestoreDisabled(reason);
-        console.warn("🛡️ [AppLayout Guard] Interceptado error de cuota de Firestore en navegación. La aplicación continúa estable.");
       }
     };
 
@@ -241,13 +235,11 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           event.stopImmediatePropagation?.();
         } catch {}
         markFirestoreDisabled(event.error);
-        console.warn("🛡️ [AppLayout Guard] Prevenido error global de cuota de Firestore.");
       }
     };
 
     window.addEventListener("unhandledrejection", handleUnhandledRejection);
     window.addEventListener("error", handleError);
-
     return () => {
       window.removeEventListener("unhandledrejection", handleUnhandledRejection);
       window.removeEventListener("error", handleError);
@@ -267,16 +259,13 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const { user, loading, logout } = useAuth();
   const isOrdenesUser = Boolean(
     user?.email?.toLowerCase().startsWith("ordenes") ||
-    user?.displayName?.toLowerCase().includes("ordenes")
+      user?.displayName?.toLowerCase().includes("ordenes")
   );
 
   const getCleanUsername = () => {
     if (!user) return "Usuario";
     if (user.displayName) return user.displayName;
-    if (user.email) {
-      const parts = user.email.split("@");
-      return parts[0];
-    }
+    if (user.email) return user.email.split("@")[0];
     return "Usuario";
   };
 
@@ -301,18 +290,16 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       exact: boolean;
       badge?: string;
       hideForOrders?: boolean;
-      onlyForOrders?: boolean;
     }[];
   }[] = [
     {
-      title: "Operaciones",
+      title: "Gestión",
       items: [
         {
-          name: "Inicio",
-          href: "/",
-          icon: Home,
-          exact: true,
-          hideForOrders: true,
+          name: "Compras - Cotizaciones",
+          href: "/cotizaciones",
+          icon: Scale,
+          exact: false,
         },
         {
           name: "Pendientes",
@@ -322,31 +309,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           hideForOrders: true,
         },
         {
-          name: "Seguimiento de Órdenes",
-          href: "/seguimiento-de-ordenes",
-          icon: ShieldCheck,
-          exact: false,
-          hideForOrders: true,
-        },
-        {
-          name: "Calendario",
-          href: "/calendario",
-          icon: Calendar,
-          exact: true,
-          hideForOrders: true,
-        },
-      ],
-    },
-    {
-      title: "Compras & Control",
-      items: [
-        {
-          name: "Compras - Cotizaciones",
-          href: "/cotizaciones",
-          icon: Scale,
-          exact: false,
-        },
-        {
           name: "Proveedores",
           href: "/proveedores",
           icon: Briefcase,
@@ -354,6 +316,11 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           hideForOrders: true,
           badge: "IA",
         },
+      ],
+    },
+    {
+      title: "Herramientas",
+      items: [
         {
           name: "Distribución",
           href: "/distribucion",
@@ -365,18 +332,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           name: "Calculadora",
           href: "/calculadora",
           icon: Calculator,
-          exact: false,
-          hideForOrders: true,
-        },
-      ],
-    },
-    {
-      title: "Análisis & Sistemas",
-      items: [
-        {
-          name: "Temporal",
-          href: "/temporal",
-          icon: FileUp,
           exact: false,
           hideForOrders: true,
         },
@@ -392,15 +347,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   ];
 
   const isActive = (href: string, exact: boolean) => {
-    if (href === "/calendario") {
-      return pathname === "/calendario";
-    }
-    if (href === "/") {
-      return pathname === "/" || pathname === "/inicio";
-    }
-    if (exact) {
-      return pathname === href;
-    }
+    if (exact) return pathname === href;
     return pathname.startsWith(href);
   };
 
@@ -411,25 +358,23 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
 
   const isForbiddenForOrdenes =
     !loading && Boolean(user) && Boolean(isOrdenesUser) && pathname !== "/cotizaciones";
-  const isForbiddenForOtherUsers = false;
 
   const [pressedHref, setPressedHref] = useState<string | null>(null);
-  const [tapPulse, setTapPulse] = useState<{ href: string; id: number } | null>(null);
 
   useEffect(() => {
     setPressedHref(null);
   }, [pathname]);
 
-  if (loading || (!user && !publicRoute) || isForbiddenForOrdenes || isForbiddenForOtherUsers) {
+  if (loading || (!user && !publicRoute) || isForbiddenForOrdenes) {
     return (
-      <div className="min-h-screen bg-[#070a12] flex flex-col items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-4 p-8 rounded-xl glass-card border border-white/10 text-center max-w-sm w-full">
-          <div className="h-10 w-10 rounded-lg bg-blue-600/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+      <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-4 p-8 rounded-2xl bg-[#111114] border border-white/10 text-center max-w-sm w-full shadow-2xl">
+          <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-white font-semibold text-sm">Cargando...</h3>
-            <p className="text-xs text-slate-400">Preparando tu sesión...</p>
+            <h3 className="text-white font-semibold text-sm">Cargando workspace...</h3>
+            <p className="text-xs text-zinc-400">Preparando tu sesión de Compras</p>
           </div>
         </div>
       </div>
@@ -437,88 +382,64 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   }
 
   const renderSidebarContent = (expanded: boolean, variant: "desktop" | "mobile" = "desktop") => (
-    <div className="flex flex-col h-full bg-[#0a0e17] border-r border-white/10 text-slate-300 overflow-hidden select-none">
+    <div className="flex flex-col h-full bg-[#0d0d10] border-r border-white/8 text-zinc-300 overflow-hidden select-none">
       {/* Brand Header */}
-      <div className="h-16 px-2.5 border-b border-white/10 shrink-0 flex items-center justify-between overflow-hidden">
+      <div className="h-16 px-3 border-b border-white/8 shrink-0 flex items-center justify-between overflow-hidden">
         <div className="flex items-center min-w-0">
           <button
             onClick={togglePin}
-            className="h-10 w-10 rounded-xl bg-blue-600/15 border border-blue-500/30 text-blue-400 hover:text-white hover:bg-blue-600/30 transition-all flex items-center justify-center shrink-0 cursor-pointer shadow-sm group"
+            className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/20 hover:brightness-110 transition-all flex items-center justify-center shrink-0 cursor-pointer group"
             title={
               expanded
                 ? isPinned
-                  ? "Desfijar menú (se contrae al retirar el mouse)"
-                  : "Fijar menú siempre abierto"
-                : "Abrir y fijar menú lateral"
+                  ? "Desfijar barra lateral"
+                  : "Fijar barra lateral abierta"
+                : "Expandir barra lateral"
             }
             aria-label="Abrir o fijar menú"
           >
             {expanded && isPinned ? (
-              <PanelLeftClose className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform" />
+              <PanelLeftClose className="w-4 h-4 group-hover:scale-105 transition-transform" />
             ) : (
-              <PanelLeft className="w-4 h-4 group-hover:scale-110 transition-transform" />
+              <PanelLeft className="w-4 h-4 group-hover:scale-105 transition-transform" />
             )}
           </button>
 
           <div
             className={`ml-3 min-w-0 transition-all duration-300 ease-in-out ${
-              expanded ? "opacity-100 max-w-[140px] translate-x-0" : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
+              expanded
+                ? "opacity-100 max-w-[160px] translate-x-0"
+                : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
             }`}
           >
-            <h1 className="font-bold text-sm text-white tracking-wider uppercase truncate whitespace-nowrap">
-              Compras
-            </h1>
-            <p className="text-[10px] text-slate-400 font-medium truncate whitespace-nowrap">
-              Cinemark & Hoyts
+            <div className="flex items-center gap-1.5">
+              <h1 className="font-extrabold text-sm text-white tracking-tight truncate whitespace-nowrap">
+                COMPRAS
+              </h1>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                PRO
+              </span>
+            </div>
+            <p className="text-[10px] text-zinc-400 font-medium truncate whitespace-nowrap">
+              Cinemark &amp; Hoyts
             </p>
           </div>
         </div>
 
         <button
           onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-1.5 rounded-lg bg-white/5 text-slate-400 hover:text-white shrink-0"
+          className="lg:hidden p-1.5 rounded-lg bg-white/5 text-zinc-400 hover:text-white shrink-0"
           aria-label="Cerrar menú"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Quick Command & Dropzone Bar */}
-      {!isOrdenesUser && (
-        <div className="px-2 pt-2.5 pb-1 space-y-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setOpenedByShortcut(false);
-              setCommandOpen(true);
-              setSidebarOpen(false);
-            }}
-            title="Buscador Universal y Cuentas Solomon (⌘K)"
-            className="w-full h-9 px-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center text-slate-300 hover:text-white transition-all cursor-pointer"
-          >
-            <div className="w-6 h-6 shrink-0 flex items-center justify-center">
-              <Search className="w-3.5 h-3.5 text-blue-400" />
-            </div>
-            <div
-              className={`flex items-center justify-between flex-1 min-w-0 ml-2.5 transition-all duration-200 ${
-                expanded ? "opacity-100" : "opacity-0 pointer-events-none"
-              }`}
-            >
-              <span className="text-xs font-medium truncate">Buscar / Solomon...</span>
-              <kbd className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-slate-400">
-                ⌘K
-              </kbd>
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* Main Navigation List */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar py-2 px-2 space-y-3">
+      {/* Main Navigation */}
+      <div className="flex-1 min-h-0 overflow-y-auto py-3 px-2.5 space-y-5">
         {navigationSections.map((section, sIdx) => {
           const visibleItems = section.items.filter((item) => {
             if (isOrdenesUser) return !item.hideForOrders;
-            if (item.onlyForOrders) return false;
             if (item.href === "/interbanking") return isJulian;
             return true;
           });
@@ -528,22 +449,21 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           return (
             <div key={section.title} className="space-y-1">
               <div
-                className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  expanded ? "max-h-6 opacity-100 mb-1" : "max-h-0 opacity-0 mb-0 pointer-events-none"
+                className={`overflow-hidden transition-all duration-300 ${
+                  expanded ? "max-h-6 opacity-100 mb-1.5" : "max-h-0 opacity-0 mb-0 pointer-events-none"
                 }`}
               >
-                <div className="px-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate whitespace-nowrap">
+                <div className="px-2.5 text-[10px] font-bold text-zinc-500 uppercase tracking-widest truncate whitespace-nowrap">
                   {section.title}
                 </div>
               </div>
 
-              {!expanded && sIdx > 0 && <div className="my-1.5 border-t border-white/10 mx-1" />}
+              {!expanded && sIdx > 0 && <div className="my-2 border-t border-white/8 mx-1" />}
 
               <nav aria-label={section.title} className="space-y-1">
                 {visibleItems.map((item) => {
                   const routeActive = isActive(item.href, item.exact);
                   const active = pressedHref ? pressedHref === item.href : routeActive;
-                  const isPulsing = tapPulse?.href === item.href;
                   const Icon = item.icon;
                   return (
                     <Link
@@ -552,69 +472,52 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                       prefetch={false}
                       onClick={() => {
                         setPressedHref(item.href);
-                        setTapPulse({ href: item.href, id: Date.now() });
                         setSidebarOpen(false);
                       }}
                       title={!expanded ? item.name : undefined}
-                      className={`group flex items-center h-10 px-2 rounded-xl text-xs font-medium transition-all duration-150 relative overflow-hidden active:scale-[0.93] ${
+                      className={`group flex items-center h-10 px-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 relative overflow-hidden ${
                         active
-                          ? "text-white font-semibold shadow-md shadow-blue-600/25"
-                          : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] border border-transparent"
+                          ? "text-white font-semibold"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
                       }`}
                     >
                       {active && (
                         <motion.div
                           layoutId={`sidebar-active-pill-${variant}`}
-                          transition={{ type: "spring", stiffness: 500, damping: 32, mass: 0.7 }}
-                          className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 border border-blue-400/50 shadow-sm -z-0"
+                          transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.7 }}
+                          className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md shadow-emerald-600/20 -z-0"
                         />
                       )}
 
-                      {/* Luminous Tap Ripple Burst */}
-                      <AnimatePresence>
-                        {isPulsing && (
-                          <motion.span
-                            key={tapPulse.id}
-                            initial={{ opacity: 0.65, scale: 0.3 }}
-                            animate={{ opacity: 0, scale: 2.4 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                            className="absolute inset-0 rounded-xl bg-white/35 pointer-events-none z-20"
-                          />
-                        )}
-                      </AnimatePresence>
-
-                      <motion.div
-                        key={isPulsing ? `icon-${tapPulse.id}` : "icon-idle"}
-                        initial={isPulsing ? { scale: 0.75, rotate: -12 } : false}
-                        animate={{ scale: 1, rotate: 0 }}
-                        transition={{ type: "spring", stiffness: 600, damping: 18 }}
-                        className="w-6 h-6 shrink-0 flex items-center justify-center relative z-10"
-                      >
+                      <div className="w-5 h-5 shrink-0 flex items-center justify-center relative z-10">
                         <Icon
-                          className={`w-4 h-4 transition-transform duration-150 group-hover:scale-110 group-active:scale-90 ${
-                            active ? "text-white drop-shadow-[0_0_6px_rgba(255,255,255,0.5)]" : "text-slate-400 group-hover:text-slate-200"
+                          className={`w-4 h-4 transition-transform duration-150 group-hover:scale-105 ${
+                            active ? "text-white" : "text-zinc-400 group-hover:text-emerald-400"
                           }`}
                         />
-                      </motion.div>
+                      </div>
 
                       <div
-                        className={`flex items-center justify-between flex-1 min-w-0 ml-3 relative z-10 transition-all duration-300 ease-in-out ${
-                          expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-3 pointer-events-none"
+                        className={`flex items-center justify-between flex-1 min-w-0 ml-3 relative z-10 transition-all duration-200 ${
+                          expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
                         }`}
                       >
-                        <span className={`truncate whitespace-nowrap transition-transform duration-150 ${isPulsing ? "translate-x-1" : "group-hover:translate-x-0.5"}`}>
-                          {item.name}
-                        </span>
+                        <span className="truncate whitespace-nowrap">{item.name}</span>
                         {item.badge && (
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0 ml-1.5">
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ml-1.5 ${
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                            }`}
+                          >
                             {item.badge}
                           </span>
                         )}
                       </div>
 
                       {!expanded && item.badge && (
-                        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 ring-2 ring-[#0a0e17] z-10" />
+                        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 z-10" />
                       )}
                     </Link>
                   );
@@ -625,102 +528,34 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         })}
       </div>
 
-      {/* Footer Controls: Theme, Ticker, User */}
-      <div className="p-2 border-t border-white/10 space-y-2 shrink-0 bg-[#080c14] overflow-hidden">
-        {/* 3-Theme Switcher */}
+      {/* Footer: Ticker + Theme + User */}
+      <div className="p-2.5 border-t border-white/8 space-y-2.5 shrink-0 bg-[#0a0a0d] overflow-hidden">
+        {/* BNA Marquee Ticker */}
         <div
-          className={`overflow-hidden transition-all duration-300 ease-in-out ${
-            expanded ? "max-h-24 opacity-100" : "max-h-10 opacity-100"
+          className={`overflow-hidden transition-all duration-300 ${
+            expanded ? "max-h-24 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
           }`}
         >
-          {expanded ? (
-            <div className="space-y-1">
-              <div className="px-1 text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                Tema Visual
-              </div>
-              <div className="p-1 rounded-lg bg-black/50 border border-white/10 grid grid-cols-3 gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTheme("dark")}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                    theme === "dark"
-                      ? "bg-slate-800 text-white shadow-sm border border-slate-700"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <Moon className="w-3 h-3 text-blue-400" />
-                  <span>Oscuro</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme("pink")}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                    theme === "pink"
-                      ? "bg-pink-600 text-white shadow-sm border border-pink-500"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <span>🌸</span>
-                  <span>Rosa</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTheme("gold")}
-                  className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                    theme === "gold"
-                      ? "bg-amber-600 text-white shadow-sm border border-amber-400"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <span>🎬</span>
-                  <span>Gold</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title="Cambiar tema visual (Oscuro / Rosa / Gold)"
-              className="h-10 w-10 mx-auto rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              {theme === "dark" ? (
-                <Moon className="w-4 h-4 text-blue-400" />
-              ) : theme === "pink" ? (
-                <span className="text-sm">🌸</span>
-              ) : (
-                <span className="text-sm">🎬</span>
-              )}
-            </button>
-          )}
+          <CotizacionesTicker isExpanded={expanded} />
         </div>
 
-        {/* Cotizaciones Ticker */}
-        <div
-          className={`overflow-hidden transition-all duration-300 ease-in-out ${
-            expanded ? "max-h-20 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
-          }`}
-        >
-          <CotizacionesTicker isExpanded={true} />
-        </div>
-
-        {/* User Profile Card */}
-        <div className="flex items-center h-10 px-1 rounded-lg bg-white/[0.03] border border-white/5 overflow-hidden">
-          <div className="h-7 w-7 rounded-md bg-blue-600/20 border border-blue-500/30 flex items-center justify-center font-bold text-blue-300 text-xs shrink-0 ml-0.5">
+        {/* User Profile */}
+        <div className="flex items-center h-11 px-1.5 rounded-xl bg-white/[0.03] border border-white/8 overflow-hidden">
+          <div className="h-8 w-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-bold text-emerald-400 text-xs shrink-0">
             {isOrdenesUser ? "OR" : user ? getCleanUsername()[0]?.toUpperCase() : "P"}
           </div>
 
           <div
-            className={`flex items-center justify-between flex-1 min-w-0 ml-2.5 transition-all duration-300 ease-in-out ${
+            className={`flex items-center justify-between flex-1 min-w-0 ml-2.5 transition-all duration-200 ${
               expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
             }`}
           >
             <div className="min-w-0 pr-1">
-              <p className="text-xs font-semibold text-slate-200 truncate whitespace-nowrap leading-tight">
+              <p className="text-xs font-semibold text-zinc-100 truncate whitespace-nowrap leading-tight">
                 {isOrdenesUser ? "Usuario Órdenes" : user ? getCleanUsername() : "Público"}
               </p>
-              <p className="text-[10px] text-slate-400 truncate whitespace-nowrap flex items-center gap-1 leading-tight mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" /> Activo
+              <p className="text-[10px] text-zinc-400 truncate whitespace-nowrap flex items-center gap-1 leading-tight mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" /> Conectado
               </p>
             </div>
 
@@ -729,7 +564,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                 onClick={handleLogout}
                 title="Cerrar Sesión"
                 aria-label="Cerrar Sesión"
-                className="p-1.5 rounded-md hover:bg-red-500/15 text-slate-400 hover:text-red-400 transition-colors shrink-0 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-red-500/15 text-zinc-400 hover:text-red-400 transition-colors shrink-0 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -740,10 +575,15 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     </div>
   );
 
-  const themeClass = theme === "pink" ? "pink-theme" : theme === "gold" ? "gold-theme" : "";
+  const themeClass =
+    theme === "light"
+      ? "light-theme"
+      : theme === "gold"
+      ? "gold-theme"
+      : "obsidian-theme";
 
   return (
-    <div className={`min-h-screen bg-transparent text-gray-100 antialiased ${themeClass}`}>
+    <div className={`min-h-screen bg-transparent text-zinc-100 antialiased ${themeClass}`}>
       {/* Mobile Drawer Backdrop */}
       {sidebarOpen && (
         <div
@@ -752,13 +592,13 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         />
       )}
 
-      {/* Desktop Column / Collapsible Sidebar */}
+      {/* Desktop Sidebar */}
       <aside
         aria-label="Barra lateral de navegación"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`hidden lg:flex fixed inset-y-0 left-0 z-[45] flex-col bg-[#0a0e17] border-r border-white/10 shadow-2xl transition-[width] duration-300 ease-in-out overflow-hidden ${
-          isExpanded ? "w-64" : "w-16"
+        className={`hidden lg:flex fixed inset-y-0 left-0 z-[45] flex-col bg-[#0d0d10] border-r border-white/8 shadow-2xl transition-[width] duration-300 ease-in-out overflow-hidden ${
+          isExpanded ? "w-64" : "w-[68px]"
         }`}
       >
         {renderSidebarContent(isExpanded, "desktop")}
@@ -777,37 +617,138 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       {/* Main Content Area */}
       <div
         className={`flex flex-col min-h-screen min-w-0 transition-[padding] duration-300 ease-in-out ${
-          isPinned ? "lg:pl-64" : "lg:pl-16"
+          isPinned ? "lg:pl-64" : "lg:pl-[68px]"
         }`}
       >
-        {/* Mobile Header Bar */}
-        <header className="lg:hidden sticky top-0 z-20 bg-[#0a0d14]/95 backdrop-blur-md border-b border-white/10 px-4 py-3 flex items-center justify-between">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
-            aria-label="Abrir menú"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <TrendingUp className="w-3.5 h-3.5" />
+        {/* Unified Executive Top Command Header */}
+        <header className="sticky top-0 z-20 bg-[#09090b]/85 backdrop-blur-xl border-b border-white/8 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-300 hover:text-white cursor-pointer"
+              aria-label="Abrir menú"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                {title}
+              </h2>
+              {subtitle && (
+                <p className="hidden sm:block text-[11px] text-zinc-400 truncate">
+                  {subtitle}
+                </p>
+              )}
             </div>
-            <span className="font-bold text-sm text-white">Compras</span>
           </div>
-          <button
-            onClick={() => {
-              setOpenedByShortcut(false);
-              setCommandOpen(true);
-            }}
-            className="p-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
-            aria-label="Buscar"
-          >
-            <Search className="w-4 h-4" />
-          </button>
+
+          {/* Right Utilities: Live BNA Pill + Command Search + Theme Switcher */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Live BNA Dolar Pill */}
+            <button
+              type="button"
+              onClick={() => loadBnaRate(true)}
+              title={
+                bnaDolar
+                  ? `Dólar BNA Oficial — Venta: $${bnaDolar.venta.toLocaleString("es-AR")} | Compra: $${bnaDolar.compra.toLocaleString("es-AR")}${
+                      bnaDolar.horaActualizacion ? ` (${bnaDolar.horaActualizacion}hs)` : ""
+                    }\nClic para actualizar`
+                  : "Actualizar cotización Dólar BNA"
+              }
+              className="hidden md:inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 text-xs transition-all cursor-pointer"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                USD BNA
+              </span>
+              <span className="font-mono font-bold text-emerald-400">
+                {bnaDolar ? `$${bnaDolar.venta.toLocaleString("es-AR")}` : "—"}
+              </span>
+              <RefreshCw
+                className={`w-3 h-3 text-emerald-400/70 ${refreshingBna ? "animate-spin" : ""}`}
+              />
+            </button>
+
+            {/* Quick Universal Search */}
+            {!isOrdenesUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenedByShortcut(false);
+                  setCommandOpen(true);
+                }}
+                title="Buscador Universal y Cuentas Solomon (⌘K)"
+                className="h-9 px-2.5 sm:px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center gap-2 text-zinc-300 hover:text-white transition-all cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="hidden sm:inline text-xs font-medium text-zinc-400">
+                  Buscar / Solomon...
+                </span>
+                <kbd className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-black/40 border border-white/10 text-zinc-400">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
+
+            {/* Compact 3-Theme Switcher */}
+            <div className="hidden sm:flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/10">
+              <button
+                type="button"
+                onClick={() => setTheme("dark")}
+                title="Tema Nocturno (Obsidian Emerald)"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  theme === "dark"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme("light")}
+                title="Tema Claro (Ejecutivo)"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  theme === "light"
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme("gold")}
+                title="Tema Cinema Gold"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  theme === "gold"
+                    ? "bg-amber-600 text-white shadow-sm"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title="Cambiar tema visual"
+              className="sm:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-300 cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <Moon className="w-4 h-4 text-emerald-400" />
+              ) : theme === "light" ? (
+                <Sun className="w-4 h-4 text-amber-500" />
+              ) : (
+                <Crown className="w-4 h-4 text-amber-400" />
+              )}
+            </button>
+          </div>
         </header>
 
-        {/* Page Main Content */}
+        {/* Main Workspace Content */}
         <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-[1800px] mx-auto">
           {children}
         </main>
@@ -839,15 +780,15 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-[90] bg-blue-950/70 backdrop-blur-md border-4 border-dashed border-blue-400/70 m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none select-none [&_*]:pointer-events-none"
+            className="fixed inset-0 z-[90] bg-emerald-950/70 backdrop-blur-md border-4 border-dashed border-emerald-400/70 m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none select-none [&_*]:pointer-events-none"
           >
-            <div className="p-6 rounded-3xl bg-[#0b1222]/90 border border-blue-400/30 shadow-2xl flex flex-col items-center text-center max-w-md pointer-events-none select-none [&_*]:pointer-events-none">
-              <div className="w-14 h-14 rounded-2xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center text-blue-300 mb-3">
+            <div className="p-6 rounded-3xl bg-[#0d1110]/95 border border-emerald-400/30 shadow-2xl flex flex-col items-center text-center max-w-md">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 mb-3">
                 <UploadCloud className="w-7 h-7 animate-bounce" />
               </div>
               <h3 className="text-base font-bold text-white">Bandeja de Entrada Inteligente</h3>
-              <p className="text-xs text-slate-300 mt-1">
-                Soltá tu archivo (PDF, Excel o presupuesto) para elegir a qué módulo enviarlo en 1 clic.
+              <p className="text-xs text-zinc-300 mt-1">
+                Soltá tu archivo (PDF, Excel o presupuesto) para enviarlo a Cotizaciones o Proveedores.
               </p>
             </div>
           </motion.div>
@@ -863,44 +804,45 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="w-full max-w-lg rounded-2xl bg-[#0e1424] border border-white/15 shadow-2xl overflow-hidden"
+              className="w-full max-w-lg rounded-2xl bg-[#111114] border border-white/15 shadow-2xl overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#0a0f1c]">
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#0d0d10]">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                     {droppedFile.name.match(/\.(xlsx|xls|csv)$/i) ? (
                       <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
                     ) : (
-                      <FileText className="w-5 h-5 text-blue-400" />
+                      <FileText className="w-5 h-5 text-emerald-400" />
                     )}
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-sm font-bold text-white truncate max-w-[280px]">
                       {droppedFile.name}
                     </h3>
-                    <p className="text-[11px] text-slate-400 font-mono">
+                    <p className="text-[11px] text-zinc-400 font-mono">
                       {(droppedFile.size / 1024).toFixed(1)} KB • Bandeja Inteligente
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setDroppedFile(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="p-5 space-y-2.5">
-                <p className="text-xs text-slate-300 mb-3">
-                  ¿Qué querés hacer con este archivo?
-                </p>
+                <p className="text-xs text-zinc-300 mb-3">¿Qué querés hacer con este archivo?</p>
 
                 <button
                   onClick={() => {
                     const f = droppedFile;
                     setDroppedFile(null);
-                    toast.info("Abriendo Cotizaciones", `Usá el botón Importar con IA para procesar ${f.name}`);
+                    toast.info(
+                      "Abriendo Cotizaciones",
+                      `Usá el botón Importar con IA para procesar ${f.name}`
+                    );
                     router.push("/cotizaciones");
                   }}
                   className="w-full p-3.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-between text-left transition-all cursor-pointer group"
@@ -908,8 +850,10 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                   <div className="flex items-center gap-3">
                     <Scale className="w-5 h-5 text-emerald-400 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-white">Procesar como Cotización (IA / Excel)</p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-xs font-bold text-white">
+                        Procesar como Cotización (IA / Excel)
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
                         Extraer ítems, precios y proveedor automáticamente en el comparador
                       </p>
                     </div>
@@ -918,43 +862,22 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                 </button>
 
                 <button
-                  disabled={uploadingTemporal}
-                  onClick={() => handleUploadToTemporal(droppedFile)}
-                  className="w-full p-3.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 flex items-center justify-between text-left transition-all cursor-pointer group disabled:opacity-50"
-                >
-                  <div className="flex items-center gap-3">
-                    {uploadingTemporal ? (
-                      <Loader2 className="w-5 h-5 text-blue-400 animate-spin shrink-0" />
-                    ) : (
-                      <FileUp className="w-5 h-5 text-blue-400 shrink-0" />
-                    )}
-                    <div>
-                      <p className="text-xs font-bold text-white">Subir directo a Temporal</p>
-                      <p className="text-[11px] text-slate-400">
-                        Alojar el archivo en el servidor para descarga inmediata
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-blue-400 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-
-                <button
                   onClick={() => {
                     setDroppedFile(null);
                     router.push("/proveedores");
                   }}
-                  className="w-full p-3.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-between text-left transition-all cursor-pointer group"
+                  className="w-full p-3.5 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 flex items-center justify-between text-left transition-all cursor-pointer group"
                 >
                   <div className="flex items-center gap-3">
-                    <Sparkles className="w-5 h-5 text-indigo-400 shrink-0" />
+                    <Sparkles className="w-5 h-5 text-teal-400 shrink-0" />
                     <div>
                       <p className="text-xs font-bold text-white">Analizar en Proveedores IA</p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-zinc-400">
                         Abrir el directorio y Copiloto IA de proveedores
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-indigo-400 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-teal-400 group-hover:translate-x-0.5 transition-transform" />
                 </button>
               </div>
             </motion.div>
@@ -962,7 +885,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         )}
       </AnimatePresence>
 
-      {/* Asistente Global Autónomo & Mini-Lista de Recordatorios */}
+      {/* Asistente Global */}
       {!publicRoute && !isOrdenesUser && <AgentGlobalWidget />}
     </div>
   );

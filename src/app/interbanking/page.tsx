@@ -68,6 +68,7 @@ export default function InterbankingPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [historyLogs, setHistoryLogs] = useState<string[]>([]);
   const [downloadedFiles, setDownloadedFiles] = useState<DownloadedFile[]>([]);
+  const [sessionDownloads, setSessionDownloads] = useState<(DownloadedFile & { lote: string })[]>([]);
   const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -109,9 +110,16 @@ export default function InterbankingPage() {
           setLogs(data.logs || []);
           if (data.status === "completed") {
             setStatus("completed");
-            setDownloadedFiles(data.files || []);
+            const filesList: DownloadedFile[] = data.files || [];
+            setDownloadedFiles(filesList);
             if (currentLote) {
               setCompletedLotes((prev) => [...prev, currentLote]);
+              if (filesList.length > 0) {
+                setSessionDownloads((prev) => [
+                  ...filesList.map((f) => ({ ...f, lote: currentLote })),
+                  ...prev,
+                ]);
+              }
             }
             clearInterval(interval);
           } else if (data.status === "failed") {
@@ -585,7 +593,6 @@ export default function InterbankingPage() {
 
           {/* Consola e Historial de Descarga */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Pantalla de Estado y Archivos Descargados */}
             {/* Cola de Descargas Activa (Barra de progreso visual) */}
             {totalLotesCount > 1 && (
               <div className="p-6 rounded-2xl glass-card border border-white/10 space-y-4 animate-fadeIn">
@@ -620,6 +627,49 @@ export default function InterbankingPage() {
                       <span className="text-xs font-bold text-gray-300">{queue.length}</span>
                     </div>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {/* Historial Persistente de Archivos Descargados en la Sesión */}
+            {sessionDownloads.length > 0 && (
+              <div className="p-5 rounded-2xl glass-card border border-emerald-500/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-white font-bold text-sm flex items-center gap-2">
+                    <Download className="w-4 h-4 text-emerald-400" />
+                    <span>Descargas de esta Sesión ({sessionDownloads.length})</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setSessionDownloads([])}
+                    className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                  >
+                    Limpiar lista
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {sessionDownloads.map((file, idx) => (
+                    <div
+                      key={`${file.lote}-${file.name}-${idx}`}
+                      className="flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] border border-white/8 hover:border-emerald-500/30 transition-all"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-300 shrink-0">
+                          Lote {file.lote}
+                        </span>
+                        <span className="text-xs text-zinc-200 truncate">{file.name}</span>
+                      </div>
+                      <a
+                        href={file.url.startsWith("http") ? file.url : `https://apivacas.jariel.com.ar${file.url}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold flex items-center gap-1 shrink-0"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Descargar</span>
+                      </a>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

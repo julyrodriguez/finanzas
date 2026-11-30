@@ -18,18 +18,18 @@ import {
   Calculator,
   Percent,
   Moon,
-  Sparkles,
+  Sun,
+  Crown,
   ArrowRight,
   Command,
   Star,
 } from "lucide-react";
-import { EyeTrackerCube } from "./EyeTrackerCube";
 import {
   fetchCotizacionesFromMongo,
   fetchPendientesFromMongo,
   fetchProveedoresFromMongo,
-  fetchCalendarEventsFromMongo,
 } from "@/lib/serverSync";
+import { INITIAL_COMPLEJOS, OFICINA_CENTRAL } from "@/lib/complejos";
 import { useTheme } from "@/context/ThemeContext";
 import { toast } from "@/context/ToastContext";
 
@@ -44,30 +44,20 @@ export interface SolomonComplexItem {
 }
 
 export const SOLOMON_COMPLEXES: SolomonComplexItem[] = [
-  { cadena: "Cinemark", complejo: "Adrogué", cuenta: "601", solomon: "601-00000000000000000", salas: 6 },
-  { cadena: "Cinemark", complejo: "Puerto Madero", cuenta: "602", solomon: "602-00000000000000000", salas: 8 },
-  { cadena: "Cinemark", complejo: "Caballito", cuenta: "603", solomon: "603-00000000000000000", salas: 6 },
-  { cadena: "Cinemark", complejo: "Mendoza", cuenta: "604", solomon: "604-00000000000000000", salas: 10 },
-  { cadena: "Cinemark", complejo: "Santa Fe", cuenta: "605", solomon: "605-00000000000000000", salas: 7 },
-  { cadena: "Cinemark", complejo: "Malvinas Argentinas", cuenta: "606", solomon: "606-00000000000000000", salas: 10 },
-  { cadena: "Cinemark", complejo: "Palermo", cuenta: "607", solomon: "607-00000000000000000", salas: 11 },
-  { cadena: "Cinemark", complejo: "San Justo", cuenta: "608", solomon: "608-00000000000000000", salas: 6 },
-  { cadena: "Cinemark", complejo: "Tortugas", cuenta: "609", solomon: "609-00000000000000000", salas: 12 },
-  { cadena: "Cinemark", complejo: "Soleil", cuenta: "610", solomon: "610-00000000000000000", salas: 8 },
-  { cadena: "Cinemark", complejo: "Salta", cuenta: "612", solomon: "612-00000000000000000", salas: 5 },
-  { cadena: "Cinemark", complejo: "Neuquén", cuenta: "613", solomon: "613-00000000000000000", salas: 6 },
-  { cadena: "Hoyts", complejo: "Abasto", cuenta: "701", solomon: "701-00000000000000000", salas: 12 },
-  { cadena: "Hoyts", complejo: "Unicenter", cuenta: "702", solomon: "702-00000000000000000", salas: 15 },
-  { cadena: "Hoyts", complejo: "Morón", cuenta: "703", solomon: "703-00000000000000000", salas: 8 },
-  { cadena: "Hoyts", complejo: "Temperley", cuenta: "704", solomon: "704-00000000000000000", salas: 9 },
-  { cadena: "Hoyts", complejo: "Quilmes", cuenta: "705", solomon: "705-00000000000000000", salas: 10 },
-  { cadena: "Hoyts", complejo: "Patio Olmos", cuenta: "706", solomon: "706-00000000000000000", salas: 7 },
-  { cadena: "Hoyts", complejo: "Nuevocentro", cuenta: "707", solomon: "707-00000000000000000", salas: 5 },
-  { cadena: "Hoyts", complejo: "Salta Hoyts", cuenta: "708", solomon: "708-00000000000000000", salas: 8 },
-  { cadena: "Hoyts", complejo: "DOT", cuenta: "709", solomon: "709-00000000000000000", salas: 10 },
-  { cadena: "Hoyts", complejo: "Moreno", cuenta: "710", solomon: "710-00000000000000000", salas: 6 },
-  { cadena: "Hoyts", complejo: "Rosario", cuenta: "711", solomon: "711-00000000000000000", salas: 10 },
-  { cadena: "Corporativo", complejo: "Oficina Central", cuenta: "001", solomon: "001-00000000000000000", salas: 0 },
+  ...INITIAL_COMPLEJOS.map((c) => ({
+    cadena: c.cadena,
+    complejo: c.nombre.replace(/\s+ARG$|\s+RDLP$/i, ""),
+    cuenta: c.codigoCuenta,
+    solomon: `${c.codigoCuenta}-00000000000000000`,
+    salas: 0,
+  })),
+  {
+    cadena: OFICINA_CENTRAL.cadena,
+    complejo: OFICINA_CENTRAL.nombre,
+    cuenta: OFICINA_CENTRAL.codigoCuenta,
+    solomon: `${OFICINA_CENTRAL.codigoCuenta}-00000000000000000`,
+    salas: 0,
+  },
 ];
 
 interface HomeSearchModalProps {
@@ -172,11 +162,10 @@ export function HomeSearchModal({
       try {
         const searchWord = cleanQ.toLowerCase();
 
-        const [resQuotes, resPendientes, resProveedores, resCalendar] = await Promise.allSettled([
+        const [resQuotes, resPendientes, resProveedores] = await Promise.allSettled([
           fetchCotizacionesFromMongo(),
           fetchPendientesFromMongo(),
           fetchProveedoresFromMongo(),
-          fetchCalendarEventsFromMongo(),
         ]);
 
         if (resQuotes.status === "fulfilled" && Array.isArray(resQuotes.value)) {
@@ -208,28 +197,22 @@ export function HomeSearchModal({
         if (resPendientes.status === "fulfilled" && resPendientes.value?.pendientes) {
           const list = resPendientes.value.pendientes;
           const filtered = list.filter((p: any) => {
-            const textMatch = p.texto?.toLowerCase().includes(searchWord) || p.descripcion?.toLowerCase().includes(searchWord);
+            const titleMatch =
+              p.titulo?.toLowerCase().includes(searchWord) ||
+              p.texto?.toLowerCase().includes(searchWord) ||
+              p.descripcion?.toLowerCase().includes(searchWord);
             const catMatch = p.categoria?.toLowerCase().includes(searchWord);
-            const tagMatch = Array.isArray(p.tags) && p.tags.some((t: any) => String(t).toLowerCase().includes(searchWord));
-            return textMatch || catMatch || tagMatch;
+            const stepMatch =
+              Array.isArray(p.etapas) &&
+              p.etapas.some((e: any) => e.titulo?.toLowerCase().includes(searchWord));
+            return titleMatch || catMatch || stepMatch;
           });
           setResultsPendientes(filtered.slice(0, 8));
         } else {
           setResultsPendientes([]);
         }
 
-        if (resCalendar.status === "fulfilled" && Array.isArray(resCalendar.value)) {
-          const filteredEvents = resCalendar.value.filter((ev: any) => {
-            return (
-              ev.title?.toLowerCase().includes(searchWord) ||
-              ev.notes?.toLowerCase().includes(searchWord) ||
-              ev.date?.includes(searchWord)
-            );
-          });
-          setResultsCalendario(filteredEvents.slice(0, 6));
-        } else {
-          setResultsCalendario([]);
-        }
+        setResultsCalendario([]);
       } catch (err) {
         console.warn("Error en búsqueda:", err);
       } finally {
@@ -251,12 +234,12 @@ export function HomeSearchModal({
     matchingSolomon.length;
 
   const quickActions = [
-    { label: "Ir a Cotizaciones & Comparador", href: "/cotizaciones", icon: Scale, color: "text-emerald-400" },
-    { label: "Directorio de Proveedores IA", href: "/proveedores", icon: Briefcase, color: "text-indigo-400" },
-    { label: "Distribución & Cuentas Solomon", href: "/distribucion", icon: Percent, color: "text-blue-400" },
+    { label: "Compras - Cotizaciones", href: "/cotizaciones", icon: Scale, color: "text-emerald-400" },
     { label: "Tareas Pendientes", href: "/pendientes", icon: ClipboardList, color: "text-amber-400" },
-    { label: "Calendario Operativo", href: "/calendario", icon: Calendar, color: "text-purple-400" },
+    { label: "Directorio de Proveedores IA", href: "/proveedores", icon: Briefcase, color: "text-teal-400" },
+    { label: "Distribución & Cuentas Solomon", href: "/distribucion", icon: Percent, color: "text-sky-400" },
     { label: "Calculadora Comercial & IVA", href: "/calculadora", icon: Calculator, color: "text-cyan-400" },
+    { label: "Interbanking CBU", href: "/interbanking", icon: Building2, color: "text-emerald-300" },
   ];
 
   const handleSelectQuote = (quote: any) => {
@@ -290,38 +273,28 @@ export function HomeSearchModal({
             transition={{ duration: openedByShortcut ? 0 : 0.2, ease: EASE_OUT }}
             className="relative w-full max-w-4xl max-h-[88vh] bg-[#0c111e]/95 border border-white/15 rounded-3xl shadow-2xl overflow-hidden flex flex-col z-10 backdrop-blur-2xl"
           >
-            {/* FLOATING CARITA IN MODAL BACKGROUND */}
-            <div className="absolute right-4 -top-8 pointer-events-none opacity-25 sm:opacity-35 select-none transition-opacity duration-300">
-              <EyeTrackerCube
-                size={155}
-                mood={loading ? "searching" : "thinking"}
-                follow={85}
-                bounce={25}
-              />
-            </div>
-
             {/* Modal Header & Search Bar */}
-            <div className="p-4 sm:p-6 border-b border-white/[0.08] relative z-10 space-y-3 bg-[#0a0e1a]/70">
+            <div className="p-4 sm:p-6 border-b border-white/[0.08] relative z-10 space-y-3 bg-[#0d0d10]/90">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                     <Command className="w-4 h-4" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
-                      <span>Command Palette & Buscador Universal</span>
-                      <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-slate-300">
+                      <span>Command Palette &amp; Buscador Universal</span>
+                      <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-zinc-300">
                         ⌘K
                       </span>
                       {loading && (
-                        <span className="flex items-center gap-1 text-[11px] text-blue-400 font-mono font-medium">
+                        <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-mono font-medium">
                           <Loader2 className="w-3 h-3 animate-spin" />
                           <span>Escaneando...</span>
                         </span>
                       )}
                     </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Cotizaciones, Proveedores, Complejos Solomon (ej. &quot;Unicenter&quot; o &quot;702&quot;), Pendientes y Eventos
+                    <p className="text-[11px] text-zinc-400">
+                      Cotizaciones, Proveedores, Complejos Solomon (ej. &quot;Unicenter&quot; o &quot;702&quot;) y Pendientes
                     </p>
                   </div>
                 </div>
@@ -408,28 +381,28 @@ export function HomeSearchModal({
                       <button
                         onClick={() => {
                           setTheme("dark");
-                          toast.info("Tema Oscuro activado");
+                          toast.info("Tema Obsidian Emerald activado");
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           theme === "dark"
-                            ? "bg-blue-600/20 border-blue-500/40 text-blue-300"
-                            : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+                            ? "bg-emerald-600/20 border-emerald-500/40 text-emerald-300"
+                            : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <Moon className="w-3.5 h-3.5" /> Oscuro Corporativo
+                        <Moon className="w-3.5 h-3.5" /> Nocturno
                       </button>
                       <button
                         onClick={() => {
-                          setTheme("pink");
-                          toast.info("Tema Rosa Ejecutivo activado");
+                          setTheme("light");
+                          toast.info("Tema Claro Ejecutivo activado");
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                          theme === "pink"
-                            ? "bg-pink-600/25 border-pink-500/40 text-pink-200"
-                            : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+                          theme === "light"
+                            ? "bg-emerald-600/20 border-emerald-500/40 text-emerald-600"
+                            : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <span>🌸</span> Rosa
+                        <Sun className="w-3.5 h-3.5" /> Claro
                       </button>
                       <button
                         onClick={() => {
@@ -439,10 +412,10 @@ export function HomeSearchModal({
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                           theme === "gold"
                             ? "bg-amber-500/25 border-amber-500/40 text-amber-200"
-                            : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+                            : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <span>🎬</span> Cinema Gold
+                        <Crown className="w-3.5 h-3.5" /> Cinema Gold
                       </button>
                     </div>
                   </div>
@@ -699,7 +672,7 @@ export function HomeSearchModal({
                                   className="p-2.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between gap-2 cursor-pointer transition-colors"
                                 >
                                   <span className="text-xs text-white truncate font-medium">
-                                    {pen.texto || pen.descripcion || "Tarea"}
+                                    {pen.titulo || pen.texto || pen.descripcion || "Tarea"}
                                   </span>
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0 border ${
@@ -713,32 +686,6 @@ export function HomeSearchModal({
                                 </div>
                               );
                             })}
-                          </div>
-                        </div>
-                      )}
-
-                      {resultsCalendario.length > 0 && (
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-400">
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>Eventos de Calendario ({resultsCalendario.length})</span>
-                          </div>
-                          <div className="space-y-1.5">
-                            {resultsCalendario.map((ev, idx) => (
-                              <div
-                                key={ev.id || idx}
-                                onClick={() => {
-                                  onClose();
-                                  router.push("/calendario");
-                                }}
-                                className="p-2.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                              >
-                                <span className="text-xs text-white truncate font-medium">{ev.title}</span>
-                                <span className="text-[10px] font-mono text-purple-300 shrink-0">
-                                  {ev.date} {ev.time || ""}
-                                </span>
-                              </div>
-                            ))}
                           </div>
                         </div>
                       )}

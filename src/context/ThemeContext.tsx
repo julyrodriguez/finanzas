@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react";
 
-export type Theme = "dark" | "pink" | "gold";
+export type Theme = "dark" | "light" | "gold";
 
 interface ThemeContextType {
   theme: Theme;
@@ -17,25 +17,39 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      const savedTheme = localStorage.getItem("app-theme") as Theme | null;
-      if (savedTheme === "pink" || savedTheme === "dark" || savedTheme === "gold") {
-        return savedTheme;
+  const [theme, setThemeState] = useState<Theme>("dark");
+
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem("app-theme");
+      if (savedTheme === "dark" || savedTheme === "light" || savedTheme === "gold") {
+        setThemeState(savedTheme);
+      } else if (savedTheme === "pink") {
+        setThemeState("light");
+        localStorage.setItem("app-theme", "light");
       }
+    } catch {
+      // ignore storage errors
     }
-    return "dark";
-  });
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = theme;
+    }
+  }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
-    if (typeof window !== "undefined") {
+    try {
       localStorage.setItem("app-theme", newTheme);
+    } catch {
+      // ignore
     }
   };
 
   const toggleTheme = () => {
-    const order: Theme[] = ["dark", "pink", "gold"];
+    const order: Theme[] = ["dark", "light", "gold"];
     const nextTheme = order[(order.indexOf(theme) + 1) % order.length];
     setTheme(nextTheme);
   };

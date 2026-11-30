@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { AppLayout } from "@/components/AppLayout";
+import { fetchLiveBnaDolar } from "@/lib/bnaService";
 import { 
   Calculator, 
   DollarSign, 
@@ -14,7 +16,8 @@ import {
   History,
   Delete,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  Percent
 } from "lucide-react";
 
 interface CalculationHistoryItem {
@@ -25,6 +28,7 @@ interface CalculationHistoryItem {
 }
 
 export default function CalculadoraPage() {
+  const router = useRouter();
   // Calculator Display State
   const [display, setDisplay] = useState<string>("0");
   const [previousValue, setPreviousValue] = useState<number | null>(null);
@@ -59,27 +63,16 @@ export default function CalculadoraPage() {
       ? dolarCompra 
       : (parseFloat(customDolar) || dolarVenta);
 
-  // Fetch Dólar BNA
+  // Fetch Dólar BNA via shared service
   const fetchDolar = async () => {
     setLoadingDolar(true);
     try {
-      let res = await fetch("https://apivacas.jariel.com.ar/api/bna/dolar", {
-        headers: { Accept: "application/json" },
-      });
-      if (!res.ok) {
-        res = await fetch("https://apivacas.jariel.com.ar/bna/dolar");
-      }
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.venta) {
-          setDolarVenta(json.venta);
-          setDolarCompra(json.compra || 1480);
-          setDolarHora(json.horaActualizacion || json.horaActualizacionBNA || "");
-          setDolarFecha(json.fecha || "");
-          if (dolarType === "venta") {
-            setConvertArs((100 * json.venta).toString());
-          }
-        }
+      const data = await fetchLiveBnaDolar(true);
+      if (data?.venta) {
+        setDolarVenta(data.venta);
+        setDolarCompra(data.compra || 1480);
+        setDolarHora(data.horaActualizacion || "");
+        setDolarFecha(data.fecha || "");
       }
     } catch (err) {
       console.error("Error fetching dólar:", err);
@@ -87,6 +80,39 @@ export default function CalculadoraPage() {
       setLoadingDolar(false);
     }
   };
+
+  // Auto-recalculate quick converter when rate changes
+  useEffect(() => {
+    const usdNum = parseFloat(convertUsd);
+    if (!isNaN(usdNum) && activeRate > 0) {
+      setConvertArs((Math.round(usdNum * activeRate * 100) / 100).toString());
+    }
+  }, [activeRate]);
+
+  // Support pasting Argentine-formatted numbers (e.g. "1.234,56" or "$ 1.250.000")
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      const raw = e.clipboardData?.getData("text")?.trim();
+      if (!raw) return;
+      const cleaned = raw.replace(/[$\s]/g, "");
+      let normalized = cleaned;
+      if (cleaned.includes(",") && cleaned.includes(".")) {
+        normalized = cleaned.replace(/\./g, "").replace(",", ".");
+      } else if (cleaned.includes(",")) {
+        normalized = cleaned.replace(",", ".");
+      }
+      const num = parseFloat(normalized);
+      if (!isNaN(num) && isFinite(num)) {
+        e.preventDefault();
+        setDisplay(num.toString());
+        setWaitingForNewValue(false);
+      }
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, []);
 
   useEffect(() => {
     fetchDolar();
@@ -488,6 +514,20 @@ export default function CalculadoraPage() {
                       <span>Copiar</span>
                     </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const numeric = parseFloat(display);
+                    if (!isNaN(numeric) && numeric > 0) {
+                      router.push(`/distribucion?monto=${encodeURIComponent(numeric.toString())}`);
+                    }
+                  }}
+                  title="Enviar este resultado directamente a Distribución por complejos"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Percent className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Distribuir</span>
                 </button>
               </div>
 

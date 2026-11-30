@@ -81,9 +81,14 @@ import {
   CreditCard,
   User,
   Tag,
-  Edit3
+  Edit3,
+  PackageCheck,
+  Package,
+  LayoutGrid,
+  List
 } from "lucide-react";
 import * as XLSX from "xlsx";
+import { fetchLiveBnaDolar, getCachedBnaDolar } from "@/lib/bnaService";
 import { 
   STANDARD_AREAS, 
   DEFAULT_TEAM_MEMBERS,
@@ -208,6 +213,9 @@ interface SavedQuotation {
   pendienteTitulo?: string;
   attachments?: QuoteAttachment[];
   aiSummary?: string;
+  entregado?: boolean;
+  entregadoAt?: string;
+  entregadoNotas?: string;
 }
 
 const DEFAULT_UNITS = [
@@ -258,6 +266,10 @@ export default function CotizacionesPage() {
   const [isMinutaModalOpen, setIsMinutaModalOpen] = useState<boolean>(false);
   const [catalogSearch, setCatalogSearch] = useState<string>("");
   const [loadingBnaRate, setLoadingBnaRate] = useState<boolean>(false);
+  const [liveBnaRate, setLiveBnaRate] = useState<number | null>(null);
+  const [entregado, setEntregado] = useState<boolean>(false);
+  const [entregadoAt, setEntregadoAt] = useState<string>("");
+  const [entregadoNotas, setEntregadoNotas] = useState<string>("");
   const [mongoProviderNames, setMongoProviderNames] = useState<string[]>([]);
 
   useEffect(() => {
@@ -269,24 +281,34 @@ export default function CotizacionesPage() {
         }
       })
       .catch(() => {});
+
+    // Prefetch live BNA dollar rate so new quotes always start with today's official rate
+    fetchLiveBnaDolar()
+      .then((data) => {
+        if (data?.venta && data.venta > 0) {
+          setLiveBnaRate(data.venta);
+          setExchangeRate((prev) => (prev === 1400 ? data.venta : prev));
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const handleFetchBnaRate = async () => {
-    if (isLocked || loadingBnaRate) return;
+  const handleFetchBnaRate = async (silent = false) => {
+    if ((isLocked && !silent) || loadingBnaRate) return;
     setLoadingBnaRate(true);
     try {
-      const res = await fetch("https://apivacas.jariel.com.ar/api/bna/dolar");
-      if (!res.ok) throw new Error("Error consultando BNA");
-      const data = await res.json();
-      const venta = Number(data?.venta || data?.valor || data?.rate);
-      if (venta && venta > 0) {
-        setExchangeRate(venta);
-        showToast(`TC actualizado a BNA Oficial ($${venta})`, "success");
-      } else {
+      const data = await fetchLiveBnaDolar(true);
+      if (data?.venta && data.venta > 0) {
+        setLiveBnaRate(data.venta);
+        setExchangeRate(data.venta);
+        if (!silent) {
+          showToast(`TC actualizado a BNA Oficial ($${data.venta.toLocaleString("es-AR")})`, "success");
+        }
+      } else if (!silent) {
         showToast("No se pudo obtener cotización BNA", "error");
       }
     } catch {
-      showToast("Error al conectar con API BNA", "error");
+      if (!silent) showToast("Error al conectar con API BNA", "error");
     } finally {
       setLoadingBnaRate(false);
     }
@@ -442,6 +464,8 @@ export default function CotizacionesPage() {
   const [filterCreator, setFilterCreator] = useState<string>("todos");
   const [searchHistory, setSearchHistory] = useState<string>("");
   const [filterStatus, setFilterStatus] = useState<string>("pendientes");
+  const [filterEntregado, setFilterEntregado] = useState<"todos" | "entregadas" | "pendientes_entrega">("todos");
+  const [historyLayout, setHistoryLayout] = useState<"grid" | "list">("grid");
   const [filterOnlyLinked, setFilterOnlyLinked] = useState<boolean>(false);
 
   // Quick Area Picker Popover state for cards in Historial
@@ -956,8 +980,10 @@ export default function CotizacionesPage() {
     let pendientes = 0;
     let enviados = 0;
     let finalizados = 0;
+    let entregadas = 0;
 
     savedQuotations.forEach((q) => {
+      if (q.entregado) entregadas++;
       const isFin = q.status === "finalizada" || q.isFinalized;
       const raw = (q.status || (isFin ? "finalizada" : "borrador")).toLowerCase().trim();
       if (isFin || raw === "finalizada" || raw === "finalizados") {
@@ -969,7 +995,7 @@ export default function CotizacionesPage() {
       }
     });
 
-    return { todos, pendientes, enviados, finalizados };
+    return { todos, pendientes, enviados, finalizados, entregadas };
   }, [savedQuotations]);
 
   // Filtered quotations for Historial tab
@@ -1011,6 +1037,14 @@ export default function CotizacionesPage() {
         if (!quote.pendienteId) return false;
       }
 
+      // 4b. Delivery filter
+      if (filterEntregado === "entregadas" && !quote.entregado) {
+        return false;
+      }
+      if (filterEntregado === "pendientes_entrega" && quote.entregado) {
+        return false;
+      }
+
       // 5. Search term (matches name, notes, pendiente, category, creator, items, and providers)
       if (searchHistory.trim()) {
         const term = searchHistory.toLowerCase();
@@ -1029,7 +1063,7 @@ export default function CotizacionesPage() {
 
       return true;
     });
-  }, [savedQuotations, filterCategoria, filterCreator, filterStatus, filterOnlyLinked, searchHistory, allCreators]);
+  }, [savedQuotations, filterCategoria, filterCreator, filterStatus, filterEntregado, filterOnlyLinked, searchHistory, allCreators]);
 
   const getCategoryQuoteCount = (catName: string) => {
     return savedQuotations.filter((q) => {
@@ -1276,7 +1310,10 @@ export default function CotizacionesPage() {
       pendienteId: quotePendienteId.trim(),
       pendienteTitulo: quotePendienteTitulo.trim(),
       attachments: attachments || [],
-      aiSummary: aiSummary || undefined
+      aiSummary: aiSummary || undefined,
+      entregado,
+      entregadoAt: entregado ? entregadoAt : "",
+      entregadoNotas: entregadoNotas.trim()
     };
 
     const db = getFirebaseDb();
@@ -1404,7 +1441,7 @@ export default function CotizacionesPage() {
     }
   };
 
-  // Clear / Start New
+  // Clear / Start New — auto-updates USD exchange rate from live BNA API
   const handleNewQuotation = () => {
     setQuoteName("Nueva Cotización " + new Date().toLocaleDateString("es-AR"));
     setNotes("");
@@ -1412,6 +1449,9 @@ export default function CotizacionesPage() {
     setStatus("borrador");
     setWinningProviderId("");
     setSentAt("");
+    setEntregado(false);
+    setEntregadoAt("");
+    setEntregadoNotas("");
     setQuoteCategoria("");
     setQuoteCreatedBy(resolveUserDisplayName(user));
     setQuotePendienteId("");
@@ -1423,7 +1463,97 @@ export default function CotizacionesPage() {
     setItems([]);
     setProviders([]);
     setActiveTab("editor");
-    showToast("Formulario limpio para nueva cotización", "info");
+
+    // Apply cached BNA rate immediately and refresh in background
+    const cached = getCachedBnaDolar();
+    const instantRate = liveBnaRate || cached?.venta;
+    if (instantRate && instantRate > 0) {
+      setExchangeRate(instantRate);
+    }
+
+    setLoadingBnaRate(true);
+    fetchLiveBnaDolar(true)
+      .then((data) => {
+        if (data?.venta && data.venta > 0) {
+          setLiveBnaRate(data.venta);
+          setExchangeRate(data.venta);
+          showToast(
+            `Nueva cotización lista • Dólar BNA actualizado: $${data.venta.toLocaleString("es-AR")}`,
+            "success"
+          );
+        } else {
+          showToast("Formulario listo para nueva cotización", "info");
+        }
+      })
+      .catch(() => {
+        showToast("Formulario listo para nueva cotización", "info");
+      })
+      .finally(() => setLoadingBnaRate(false));
+  };
+
+  // 1-click toggle delivery status (works even on locked/enviada/finalizada quotes without touching old fields)
+  const handleToggleEntregado = async (quote: SavedQuotation, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const qId = quote.id || quote.firebaseId || quote._id;
+    if (!qId) return;
+
+    const nextEntregado = !quote.entregado;
+    const todayStr = new Date().toISOString().split("T")[0];
+    const nextEntregadoAt = nextEntregado ? quote.entregadoAt || todayStr : "";
+
+    const updatedQuote: SavedQuotation = {
+      ...quote,
+      id: qId,
+      entregado: nextEntregado,
+      entregadoAt: nextEntregadoAt,
+    };
+
+    // 1. Optimistic UI update
+    setSavedQuotations((prev) =>
+      prev.map((q) => ((q.id || q.firebaseId || q._id) === qId ? updatedQuote : q))
+    );
+    if (currentQuoteId === qId) {
+      setEntregado(nextEntregado);
+      setEntregadoAt(nextEntregadoAt);
+    }
+
+    // 2. Sync to MongoDB
+    try {
+      await syncCotizacionToMongo(updatedQuote);
+    } catch {}
+
+    // 3. Non-blocking Firestore merge (preserves all existing fields)
+    try {
+      const db = getFirebaseDb();
+      if (db && !isFirestoreDisabled() && !String(qId).startsWith("local-")) {
+        setDoc(
+          doc(db, "cotizaciones", qId),
+          {
+            entregado: nextEntregado,
+            entregadoAt: nextEntregadoAt,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+    } catch {}
+
+    // 4. LocalStorage mirror
+    try {
+      const localData = localStorage.getItem("finanzas-cotizaciones");
+      if (localData) {
+        const list: SavedQuotation[] = JSON.parse(localData);
+        const updatedList = list.map((q) => (q.id === qId ? updatedQuote : q));
+        localStorage.setItem("finanzas-cotizaciones", JSON.stringify(updatedList));
+      }
+    } catch {}
+
+    showToast(
+      nextEntregado
+        ? `Marcada como ENTREGADA (${nextEntregadoAt})`
+        : "Marcada como pendiente de entrega",
+      nextEntregado ? "success" : "info"
+    );
   };
 
   // Load quote from history
@@ -1461,6 +1591,9 @@ export default function CotizacionesPage() {
     setStatus(loadedStatus);
     setWinningProviderId(quote.winningProviderId || "");
     setSentAt(quote.sentAt || "");
+    setEntregado(Boolean(quote.entregado));
+    setEntregadoAt(quote.entregadoAt || "");
+    setEntregadoNotas(quote.entregadoNotas || "");
     setQuoteCategoria(quote.categoria || "");
     setQuotePendienteId(quote.pendienteId || "");
     setQuotePendienteTitulo(quote.pendienteTitulo || "");
@@ -3660,10 +3793,10 @@ export default function CotizacionesPage() {
                   {!isLocked && (
                     <button
                       type="button"
-                      onClick={handleFetchBnaRate}
+                      onClick={() => handleFetchBnaRate(false)}
                       disabled={loadingBnaRate}
                       title="Actualizar con cotización Dólar Oficial BNA"
-                      className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/25 transition-colors cursor-pointer flex items-center gap-0.5"
+                      className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/25 transition-colors cursor-pointer flex items-center gap-0.5"
                     >
                       <RefreshCw className={`w-2.5 h-2.5 ${loadingBnaRate ? "animate-spin" : ""}`} />
                       <span>BNA</span>
@@ -3925,6 +4058,61 @@ export default function CotizacionesPage() {
                   </select>
                 )}
               </div>
+            </div>
+
+            {/* Seguimiento de Entrega del Producto (siempre editable incluso en cotizaciones cerradas) */}
+            <div className="pt-3 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !entregado;
+                    setEntregado(next);
+                    if (next && !entregadoAt) {
+                      setEntregadoAt(new Date().toISOString().split("T")[0]);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    entregado
+                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-sm shadow-emerald-500/10"
+                      : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white hover:border-white/20"
+                  }`}
+                >
+                  {entregado ? (
+                    <PackageCheck className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <Package className="w-4 h-4 text-zinc-500" />
+                  )}
+                  <span>{entregado ? "Producto Entregado ✓" : "Marcar Producto como Entregado"}</span>
+                </button>
+
+                {entregado && (
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0c0c0f] border border-emerald-500/25">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <input
+                        type="date"
+                        value={entregadoAt}
+                        onChange={(e) => setEntregadoAt(e.target.value)}
+                        className="bg-transparent border-0 text-xs text-emerald-200 font-mono outline-none p-0"
+                        title="Fecha de entrega"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {entregado && (
+                <div className="flex-1 max-w-md">
+                  <input
+                    type="text"
+                    value={entregadoNotas}
+                    onChange={(e) => setEntregadoNotas(e.target.value)}
+                    placeholder="Nota de entrega (ej: Remito #0042, recibido por Depósito...)"
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#0c0c0f] border border-emerald-500/25 text-xs text-zinc-200 placeholder:text-zinc-500 outline-none"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </motion.div>
@@ -5725,10 +5913,36 @@ export default function CotizacionesPage() {
                   </button>
                 )}
               </div>
+              {/* Delivery Status Filter */}
+              <div className="inline-flex p-1 bg-[#090d18] border border-white/[0.06] rounded-xl self-start gap-0.5">
+                {(
+                  [
+                    { id: "todos", label: "Entrega: Todas" },
+                    { id: "entregadas", label: `Entregadas (${statusCounts.entregadas})` },
+                    { id: "pendientes_entrega", label: "Sin entregar" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFilterEntregado(opt.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
+                      filterEntregado === opt.id
+                        ? opt.id === "entregadas"
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "bg-white/10 text-white"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {opt.id === "entregadas" && <PackageCheck className="w-3 h-3" />}
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Search input & only linked toggle */}
-            <div className="flex items-center gap-2.5 flex-1 max-w-md">
+            {/* Search input, linked toggle & Grid/List toggle */}
+            <div className="flex items-center gap-2.5 flex-1 max-w-lg">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
                 <input
@@ -5736,7 +5950,7 @@ export default function CotizacionesPage() {
                   placeholder="Buscar por nombre, nota, área o autor..."
                   value={searchHistory}
                   onChange={(e) => setSearchHistory(e.target.value)}
-                  className="w-full bg-[#090d18] border border-white/[0.08] focus:border-indigo-500 rounded-xl py-1.5 pl-9 pr-8 text-xs text-white placeholder-slate-500 outline-none transition-colors"
+                  className="w-full bg-[#090d18] border border-white/[0.08] focus:border-emerald-500 rounded-xl py-1.5 pl-9 pr-8 text-xs text-white placeholder-slate-500 outline-none transition-colors"
                 />
                 {searchHistory && (
                   <button
@@ -5753,10 +5967,34 @@ export default function CotizacionesPage() {
                   type="checkbox"
                   checked={filterOnlyLinked}
                   onChange={(e) => setFilterOnlyLinked(e.target.checked)}
-                  className="rounded border-white/20 bg-white/5 text-indigo-500 focus:ring-indigo-500"
+                  className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-emerald-500"
                 />
                 <span>Vinculadas</span>
               </label>
+
+              {/* Grid / List Toggle */}
+              <div className="inline-flex p-0.5 rounded-xl bg-[#090d18] border border-white/[0.08] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setHistoryLayout("grid")}
+                  title="Vista en tarjetas"
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    historyLayout === "grid" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryLayout("list")}
+                  title="Vista en tabla compacta"
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    historyLayout === "list" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -5787,6 +6025,130 @@ export default function CotizacionesPage() {
                 <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>Nueva Cotización</span>
               </motion.button>
+            </div>
+          ) : historyLayout === "list" ? (
+            <div className="rounded-2xl bg-[#111114] border border-white/[0.08] overflow-hidden shadow-lg">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      <th className="py-3 px-4">Cotización</th>
+                      <th className="py-3 px-3">Área</th>
+                      <th className="py-3 px-3">Estado</th>
+                      <th className="py-3 px-3">Entrega</th>
+                      <th className="py-3 px-3">TC USD</th>
+                      <th className="py-3 px-3">Autor / Fecha</th>
+                      <th className="py-3 px-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.05] text-xs">
+                    {filteredQuotations.map((quote) => {
+                      const quoteDate = quote.createdAt
+                        ? new Date(
+                            typeof quote.createdAt === "object" && "seconds" in quote.createdAt
+                              ? quote.createdAt.seconds * 1000
+                              : quote.createdAt
+                          ).toLocaleDateString("es-AR")
+                        : "-";
+                      const qStatus = quote.status || (quote.isFinalized ? "finalizada" : "borrador");
+                      return (
+                        <tr
+                          key={quote.id}
+                          onClick={() => handleSelectQuote(quote)}
+                          className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                        >
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-white truncate max-w-[260px]">
+                              {quote.name}
+                            </div>
+                            <div className="text-[10px] text-zinc-500">
+                              {quote.items?.length || 0} ítems • {quote.providers?.length || 0} prov.
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[10px] font-medium text-zinc-300">
+                              {quote.categoria || "Sin área"}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                qStatus === "finalizada"
+                                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                                  : qStatus === "enviada"
+                                  ? "bg-sky-500/15 text-sky-400 border border-sky-500/30"
+                                  : qStatus === "cancelada"
+                                  ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+                                  : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                              }`}
+                            >
+                              {qStatus}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleEntregado(quote, e)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                                quote.entregado
+                                  ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                                  : "bg-white/[0.03] border-white/[0.08] text-zinc-400 hover:text-emerald-300"
+                              }`}
+                            >
+                              {quote.entregado ? (
+                                <PackageCheck className="w-3 h-3 text-emerald-400" />
+                              ) : (
+                                <Package className="w-3 h-3" />
+                              )}
+                              <span>
+                                {quote.entregado
+                                  ? quote.entregadoAt
+                                    ? `Entregado (${quote.entregadoAt})`
+                                    : "Entregado"
+                                  : "Pendiente"}
+                              </span>
+                            </button>
+                          </td>
+                          <td className="py-3 px-3 font-mono text-zinc-300">
+                            ${(quote.exchangeRate || 0).toLocaleString("es-AR")}
+                          </td>
+                          <td className="py-3 px-3 text-zinc-400">
+                            <div className="truncate max-w-[120px]">{formatCreatorName(quote.createdBy)}</div>
+                            <div className="text-[10px] font-mono text-zinc-500">{quoteDate}</div>
+                          </td>
+                          <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => {
+                                  handleSelectQuote(quote);
+                                  setActiveTab("comparador");
+                                }}
+                                className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[10px] font-semibold text-zinc-200 cursor-pointer"
+                              >
+                                Matriz
+                              </button>
+                              <button
+                                onClick={(e) => handleDuplicateQuote(quote, e)}
+                                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                title="Duplicar"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={(e) => quote.id && handleDeleteSavedQuote(quote.id, e)}
+                                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                title="Eliminar"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5">
@@ -6181,8 +6543,8 @@ export default function CotizacionesPage() {
                       </div>
 
                       {/* Card Footer Actions */}
-                      <div className="pt-3 mt-3 border-t border-white/[0.06] flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
+                      <div className="pt-3 mt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <motion.button
                             whileTap={{ scale: 0.94 }}
                             onClick={() => handleSelectQuote(quote)}
@@ -6200,9 +6562,30 @@ export default function CotizacionesPage() {
                           >
                             Matriz
                           </motion.button>
+                          <motion.button
+                            whileTap={{ scale: 0.94 }}
+                            onClick={(e) => handleToggleEntregado(quote, e)}
+                            title={
+                              quote.entregado
+                                ? `Entregado${quote.entregadoAt ? ` el ${quote.entregadoAt}` : ""} — Clic para desmarcar`
+                                : "Marcar producto como entregado"
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                              quote.entregado
+                                ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                                : "bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-emerald-300 hover:border-emerald-500/30"
+                            }`}
+                          >
+                            {quote.entregado ? (
+                              <PackageCheck className="w-3 h-3 text-emerald-400" />
+                            ) : (
+                              <Package className="w-3 h-3" />
+                            )}
+                            <span>{quote.entregado ? "Entregado" : "Entrega"}</span>
+                          </motion.button>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <motion.button
                             whileTap={{ scale: 0.9 }}
                             onClick={(e) => handleDuplicateQuote(quote, e)}

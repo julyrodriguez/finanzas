@@ -1450,10 +1450,20 @@ Puedo ayudarte a automatizar tareas cotidianas:
         };
       }
 
-      // 15. ACTION: NAVIGATE
+      // 15. ACTION: NAVIGATE (whitelisted to active modules only)
       if (action.type === "navigate") {
         const payload = action.payload || {};
-        const targetPath = payload.path || "/";
+        const allowedRoutes = [
+          "/cotizaciones",
+          "/pendientes",
+          "/proveedores",
+          "/distribucion",
+          "/calculadora",
+          "/interbanking",
+        ];
+        const rawPath = String(payload.path || "/cotizaciones");
+        const isAllowed = allowedRoutes.some((r) => rawPath === r || rawPath.startsWith(`${r}?`));
+        const targetPath = isAllowed ? rawPath : "/cotizaciones";
         router.push(targetPath);
         toast.info("Navegando", `Abriendo ${targetPath}`);
 

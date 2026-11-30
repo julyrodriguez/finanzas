@@ -27,7 +27,9 @@ import {
   Clock,
   CreditCard,
   Lock,
-  Sparkles
+  Sparkles,
+  PackageCheck,
+  Package
 } from "lucide-react";
 import { formatCreatorName, DEFAULT_TEAM_MEMBERS } from "@/lib/cotizacionesUtils";
 import { syncCotizacionToMongo } from "@/lib/serverSync";
@@ -141,11 +143,41 @@ export function CotizacionDetailModal({ quote, onClose, readOnly = false }: Coti
   const [isEditingCreator, setIsEditingCreator] = useState(false);
   const [creatorInput, setCreatorInput] = useState(quote?.createdBy || "");
   const [copiedTable, setCopiedTable] = useState(false);
+  const [isEntregado, setIsEntregado] = useState(Boolean(quote?.entregado));
+  const [entregadoFecha, setEntregadoFecha] = useState(quote?.entregadoAt || "");
 
   React.useEffect(() => {
     setCurrentCreator(quote?.createdBy || "");
     setCreatorInput(quote?.createdBy || "");
+    setIsEntregado(Boolean(quote?.entregado));
+    setEntregadoFecha(quote?.entregadoAt || "");
   }, [quote]);
+
+  const handleToggleEntregadoModal = async () => {
+    if (readOnly || !quote) return;
+    const next = !isEntregado;
+    const fecha = next ? entregadoFecha || new Date().toISOString().split("T")[0] : "";
+    setIsEntregado(next);
+    setEntregadoFecha(fecha);
+    quote.entregado = next;
+    quote.entregadoAt = fecha;
+    const qId = quote.id || quote.firebaseId || quote._id;
+    if (qId) {
+      try {
+        await syncCotizacionToMongo({ id: qId, entregado: next, entregadoAt: fecha });
+        const db = getFirebaseDb();
+        if (db && !String(qId).startsWith("local-")) {
+          await setDoc(
+            doc(db, "cotizaciones", qId),
+            { entregado: next, entregadoAt: fecha, updatedAt: serverTimestamp() },
+            { merge: true }
+          );
+        }
+      } catch (err) {
+        console.warn("Error guardando entrega:", err);
+      }
+    }
+  };
 
   if (!quote) return null;
 
@@ -358,6 +390,36 @@ export function CotizacionDetailModal({ quote, onClose, readOnly = false }: Coti
                   >
                     {quote.status || "Borrador"}
                   </span>
+                  {readOnly ? (
+                    isEntregado && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                        <PackageCheck className="w-3 h-3" />
+                        <span>Entregado{entregadoFecha ? ` (${entregadoFecha})` : ""}</span>
+                      </span>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleToggleEntregadoModal}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all cursor-pointer ${
+                        isEntregado
+                          ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                          : "bg-white/[0.04] text-slate-400 border-white/10 hover:text-emerald-300 hover:border-emerald-500/30"
+                      }`}
+                      title="Marcar o desmarcar entrega del producto"
+                    >
+                      {isEntregado ? (
+                        <PackageCheck className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Package className="w-3 h-3" />
+                      )}
+                      <span>
+                        {isEntregado
+                          ? `Entregado${entregadoFecha ? ` (${entregadoFecha})` : ""}`
+                          : "Marcar Entregado"}
+                      </span>
+                    </button>
+                  )}
                   {quote.categoria ? (
                     <span className="text-[11px] font-semibold text-amber-300 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 flex items-center gap-1">
                       <Folder className="w-3 h-3 text-amber-400" />

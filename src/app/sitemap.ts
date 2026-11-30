@@ -7,58 +7,40 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     {
-      url: `${SITE_URL}/`,
+      url: `${SITE_URL}/cotizaciones`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
-      url: `${SITE_URL}/inicio`,
+      url: `${SITE_URL}/pendientes`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${SITE_URL}/calendario`,
+      url: `${SITE_URL}/proveedores`,
       lastModified: now,
       changeFrequency: "daily",
       priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/pendientes`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/cotizaciones`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.7,
     },
     {
       url: `${SITE_URL}/distribucion`,
       lastModified: now,
       changeFrequency: "weekly",
-      priority: 0.7,
+      priority: 0.8,
     },
     {
       url: `${SITE_URL}/calculadora`,
       lastModified: now,
       changeFrequency: "weekly",
-      priority: 0.6,
+      priority: 0.7,
     },
     {
       url: `${SITE_URL}/interbanking`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.5,
-    },
-    {
-      url: `${SITE_URL}/temporal`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.4,
     },
     {
       url: `${SITE_URL}/login`,
