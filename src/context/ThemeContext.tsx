@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 
-export type Theme = "dark" | "light" | "gold";
+export type Theme = "studio" | "midnight" | "sand";
 
 interface ThemeContextType {
   theme: Theme;
@@ -11,22 +11,21 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  theme: "dark",
+  theme: "studio",
   toggleTheme: () => {},
   setTheme: () => {},
 });
 
+const STORAGE_KEY = "app-theme-v2";
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("studio");
 
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem("app-theme");
-      if (savedTheme === "dark" || savedTheme === "light" || savedTheme === "gold") {
+      const savedTheme = localStorage.getItem(STORAGE_KEY);
+      if (savedTheme === "studio" || savedTheme === "midnight" || savedTheme === "sand") {
         setThemeState(savedTheme);
-      } else if (savedTheme === "pink") {
-        setThemeState("light");
-        localStorage.setItem("app-theme", "light");
       }
     } catch {
       // ignore storage errors
@@ -42,14 +41,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
     try {
-      localStorage.setItem("app-theme", newTheme);
+      localStorage.setItem(STORAGE_KEY, newTheme);
     } catch {
       // ignore
     }
   };
 
   const toggleTheme = () => {
-    const order: Theme[] = ["dark", "light", "gold"];
+    const order: Theme[] = ["studio", "midnight", "sand"];
     const nextTheme = order[(order.indexOf(theme) + 1) % order.length];
     setTheme(nextTheme);
   };

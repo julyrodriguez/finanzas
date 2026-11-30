@@ -14,6 +14,9 @@ import {
   Percent,
   ArrowRight,
   Scale,
+  Radar,
+  Calculator,
+  Sparkles,
 } from "lucide-react";
 
 export default function LoginPage() {
@@ -58,7 +61,7 @@ export default function LoginPage() {
       ) {
         setError("Usuario o contraseña incorrectos.");
       } else if (code === "auth/too-many-requests") {
-        setError("Demasiados intentos. Esperá unos minutos e intentá nuevamente.");
+        setError("Demasiados intentos. Esperá unos minutos.");
       } else if (code === "auth/network-request-failed") {
         setError("Sin conexión de red. Verificá tu internet.");
       } else {
@@ -70,111 +73,174 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Ambient Emerald Glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[620px] h-[340px] rounded-full bg-emerald-500/12 blur-[120px]" />
-        <div className="absolute -bottom-32 right-10 w-[380px] h-[380px] rounded-full bg-teal-500/8 blur-[120px]" />
-      </div>
+    <div className="min-h-screen studio-theme grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Architectural Editorial Showcase */}
+      <div className="hidden lg:flex lg:col-span-7 bg-[#111113] text-white p-12 xl:p-16 flex-col justify-between relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.18) 1px, transparent 0)",
+            backgroundSize: "28px 28px",
+          }}
+        />
+        <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-indigo-600/30 blur-[120px]" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/20 blur-[120px]" />
 
-      <div className="w-full max-w-md relative z-10">
-        {/* Brand Badge */}
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xl shadow-emerald-600/25 flex items-center justify-center mb-4">
-            <Scale className="w-7 h-7 text-white" />
+        {/* Brand */}
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="h-11 w-11 rounded-2xl bg-white text-[#111113] flex items-center justify-center font-black text-sm tracking-tighter">
+            C&amp;H
           </div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold text-white tracking-tight">COMPRAS</h1>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              PRO
+          <div>
+            <span className="font-bold text-base tracking-tight block text-white">
+              Compras Studio
             </span>
+            <span className="text-xs text-zinc-400">Cinemark &amp; Hoyts Argentina</span>
           </div>
-          <p className="text-xs text-zinc-400 mt-1">
-            Cinemark &amp; Hoyts • Cotizaciones, Proveedores y Gestión
-          </p>
         </div>
 
-        {/* Login Card */}
-        <div className="rounded-2xl bg-[#111114]/95 border border-white/10 p-6 sm:p-7 shadow-2xl backdrop-blur-xl">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-2.5 text-xs text-red-300">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
+        {/* Editorial Headline */}
+        <div className="relative z-10 space-y-6 max-w-xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-zinc-200">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Espacio de trabajo renovado 2026</span>
+          </div>
+          <h1 className="text-5xl xl:text-6xl font-bold tracking-tight leading-[1.05] text-white">
+            Cotizá, compará y decidí en segundos.
+          </h1>
+          <p className="text-base text-zinc-400 leading-relaxed">
+            Todo tu flujo de compras en una interfaz minimalista y rápida: compulsas con dólar BNA automático, control de entregas, proveedores con IA y distribución por complejos.
+          </p>
 
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                Usuario o Email
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="ej: julian"
-                  className="w-full h-11 pl-10 pr-4 text-sm bg-[#0b0b0e] border border-white/10 rounded-xl text-white placeholder:text-zinc-500 focus:border-emerald-500"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                Contraseña
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-11 pl-10 pr-11 text-sm bg-[#0b0b0e] border border-white/10 rounded-xl text-white placeholder:text-zinc-500 focus:border-emerald-500"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
-                  aria-label="Mostrar u ocultar contraseña"
+          <div className="grid grid-cols-3 gap-3 pt-2">
+            {[
+              { icon: Scale, label: "Cotizaciones", desc: "BNA automático + Entregas" },
+              { icon: Radar, label: "Radar Vivo", desc: "Alertas y ahorro real" },
+              { icon: Calculator, label: "Distribución", desc: "Prorrateo en 1 clic" },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <div
+                  key={feat.label}
+                  className="p-4 rounded-2xl bg-white/[0.05] border border-white/10 space-y-1.5"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+                  <Icon className="w-4 h-4 text-indigo-400" />
+                  <p className="text-xs font-bold text-white">{feat.label}</p>
+                  <p className="text-[11px] text-zinc-400">{feat.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="relative z-10 text-xs text-zinc-500 font-mono">
+          COMPRAS STUDIO • CINEMARK &amp; HOYTS
+        </div>
+      </div>
+
+      {/* Right Crisp Login Panel */}
+      <div className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md space-y-8">
+          <div className="lg:hidden flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-[#111113] text-white flex items-center justify-center font-black text-xs">
+              C&amp;H
             </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">Compras Studio</h1>
+              <p className="text-xs opacity-60">Cinemark &amp; Hoyts</p>
+            </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-11 mt-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-60"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Ingresando...</span>
-                </>
-              ) : (
-                <>
-                  <span>Ingresar al Sistema</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
+          <div className="space-y-1.5">
+            <h2 className="text-3xl font-bold tracking-tight">Bienvenido</h2>
+            <p className="text-sm opacity-60">
+              Ingresá con tu usuario del equipo para continuar.
+            </p>
+          </div>
+
+          <div className="p-6 sm:p-7 rounded-3xl glass-card space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-start gap-2.5 text-xs text-rose-700 font-medium">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
               )}
-            </button>
-          </form>
 
-          <div className="mt-5 pt-4 border-t border-white/8">
-            <Link
-              href="/distribucion"
-              className="w-full h-10 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 text-xs font-medium text-zinc-300 hover:text-white flex items-center justify-center gap-2 transition-colors"
-            >
-              <Percent className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Acceder a Distribución Pública</span>
-            </Link>
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider opacity-60">
+                  Usuario o Email
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 opacity-40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="ej: julian"
+                    className="w-full h-11 pl-10 pr-4 text-sm"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold uppercase tracking-wider opacity-60">
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 opacity-40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full h-11 pl-10 pr-11 text-sm"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 opacity-50 hover:opacity-100 cursor-pointer"
+                    aria-label="Mostrar u ocultar contraseña"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="studio-solid-btn w-full h-11 mt-2 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer disabled:opacity-60"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Ingresando...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Ingresar</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="pt-4 border-t border-black/8">
+              <Link
+                href="/distribucion"
+                className="w-full h-10 rounded-xl bg-black/[0.04] hover:bg-black/[0.08] text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Percent className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Acceder a Distribución Pública</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

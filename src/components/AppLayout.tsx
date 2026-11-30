@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { toast } from "@/context/ToastContext";
-import { CotizacionesTicker } from "@/components/CotizacionesTicker";
 import { HomeSearchModal } from "@/components/home/HomeSearchModal";
 import { CotizacionDetailModal } from "@/components/cotizaciones/CotizacionDetailModal";
 import { AgentGlobalWidget } from "@/components/agent/AgentGlobalWidget";
@@ -27,8 +26,6 @@ import {
   Moon,
   Sun,
   Sparkles,
-  PanelLeftClose,
-  PanelLeft,
   Briefcase,
   Search,
   UploadCloud,
@@ -36,8 +33,8 @@ import {
   FileSpreadsheet,
   ArrowRight,
   RefreshCw,
-  Crown,
   Radar,
+  Palette,
 } from "lucide-react";
 
 interface AppLayoutProps {
@@ -48,15 +45,12 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ title, subtitle, children, publicRoute = false }: AppLayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
-  const isExpanded = isPinned || isHovered;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const { theme, setTheme, toggleTheme } = useTheme();
 
-  // Live BNA USD rate in top command bar
+  // Live BNA USD rate
   const [bnaDolar, setBnaDolar] = useState<BnaDolarData | null>(null);
   const [refreshingBna, setRefreshingBna] = useState(false);
 
@@ -72,18 +66,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const [droppedFile, setDroppedFile] = useState<File | null>(null);
   const dragCounterRef = useRef(0);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("sidebar_pinned");
-      if (saved !== null) {
-        setIsPinned(saved === "true");
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Load live BNA USD rate on mount & every 5 min
   const loadBnaRate = async (force = false) => {
     if (force) setRefreshingBna(true);
     try {
@@ -100,7 +82,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     return () => clearInterval(interval);
   }, []);
 
-  // Global ⌘K / Ctrl+K + Alt+R (Radar) + Alt+1..5 module shortcuts
+  // Global keyboard shortcuts: ⌘K / Ctrl+K, Alt+R, Alt+1..5
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -151,9 +133,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       }
       e.preventDefault();
       dragCounterRef.current += 1;
-      if (dragCounterRef.current === 1) {
-        setIsDraggingFile(true);
-      }
+      if (dragCounterRef.current === 1) setIsDraggingFile(true);
     };
 
     const onDragOver = (e: DragEvent) => {
@@ -165,9 +145,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         return;
       }
       e.preventDefault();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = "copy";
-      }
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     };
 
     const onDragLeave = (e: DragEvent) => {
@@ -185,9 +163,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         setIsDraggingFile(false);
         return;
       }
-      if (dragCounterRef.current === 0) {
-        setIsDraggingFile(false);
-      }
+      if (dragCounterRef.current === 0) setIsDraggingFile(false);
     };
 
     const onDrop = (e: DragEvent) => {
@@ -202,9 +178,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       dragCounterRef.current = 0;
       setIsDraggingFile(false);
       const file = e.dataTransfer?.files?.[0];
-      if (file) {
-        setDroppedFile(file);
-      }
+      if (file) setDroppedFile(file);
     };
 
     const onDragEnd = () => {
@@ -273,16 +247,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     };
   }, []);
 
-  const togglePin = () => {
-    setIsPinned((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("sidebar_pinned", String(next));
-      } catch {}
-      return next;
-    });
-  };
-
   const { user, loading, logout } = useAuth();
   const isOrdenesUser = Boolean(
     user?.email?.toLowerCase().startsWith("ordenes") ||
@@ -308,75 +272,27 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     }
   }, [user, loading, router, publicRoute, isOrdenesUser, pathname]);
 
-  const navigationSections: {
-    title: string;
-    items: {
-      name: string;
-      href: string;
-      icon: React.ComponentType<{ className?: string }>;
-      exact: boolean;
-      badge?: string;
-      hideForOrders?: boolean;
-    }[];
+  const navItems: {
+    name: string;
+    shortName: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    hideForOrders?: boolean;
+    onlyJulian?: boolean;
   }[] = [
-    {
-      title: "Gestión",
-      items: [
-        {
-          name: "Compras - Cotizaciones",
-          href: "/cotizaciones",
-          icon: Scale,
-          exact: false,
-        },
-        {
-          name: "Pendientes",
-          href: "/pendientes",
-          icon: ClipboardList,
-          exact: false,
-          hideForOrders: true,
-        },
-        {
-          name: "Proveedores",
-          href: "/proveedores",
-          icon: Briefcase,
-          exact: false,
-          hideForOrders: true,
-          badge: "IA",
-        },
-      ],
-    },
-    {
-      title: "Herramientas",
-      items: [
-        {
-          name: "Distribución",
-          href: "/distribucion",
-          icon: Percent,
-          exact: false,
-          hideForOrders: true,
-        },
-        {
-          name: "Calculadora",
-          href: "/calculadora",
-          icon: Calculator,
-          exact: false,
-          hideForOrders: true,
-        },
-        {
-          name: "Interbanking",
-          href: "/interbanking",
-          icon: Building2,
-          exact: false,
-          hideForOrders: true,
-        },
-      ],
-    },
+    { name: "Cotizaciones", shortName: "Cotizaciones", href: "/cotizaciones", icon: Scale },
+    { name: "Pendientes", shortName: "Pendientes", href: "/pendientes", icon: ClipboardList, hideForOrders: true },
+    { name: "Proveedores", shortName: "Proveedores", href: "/proveedores", icon: Briefcase, hideForOrders: true },
+    { name: "Distribución", shortName: "Distribución", href: "/distribucion", icon: Percent, hideForOrders: true },
+    { name: "Calculadora", shortName: "Calculadora", href: "/calculadora", icon: Calculator, hideForOrders: true },
+    { name: "Interbanking", shortName: "Interbanking", href: "/interbanking", icon: Building2, hideForOrders: true, onlyJulian: true },
   ];
 
-  const isActive = (href: string, exact: boolean) => {
-    if (exact) return pathname === href;
-    return pathname.startsWith(href);
-  };
+  const visibleNavItems = navItems.filter((item) => {
+    if (isOrdenesUser && item.hideForOrders) return false;
+    if (item.onlyJulian && !isJulian) return false;
+    return true;
+  });
 
   const handleLogout = async () => {
     await logout();
@@ -386,342 +302,165 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const isForbiddenForOrdenes =
     !loading && Boolean(user) && Boolean(isOrdenesUser) && pathname !== "/cotizaciones";
 
-  const [pressedHref, setPressedHref] = useState<string | null>(null);
+  const themeClass =
+    theme === "midnight"
+      ? "midnight-theme"
+      : theme === "sand"
+      ? "sand-theme"
+      : "studio-theme";
 
-  useEffect(() => {
-    setPressedHref(null);
-  }, [pathname]);
+  const isDarkSurface = theme === "midnight";
 
   if (loading || (!user && !publicRoute) || isForbiddenForOrdenes) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-4 p-8 rounded-2xl bg-[#111114] border border-white/10 text-center max-w-sm w-full shadow-2xl">
-          <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+      <div className={`min-h-screen flex flex-col items-center justify-center p-4 ${themeClass}`}>
+        <div className="flex flex-col items-center gap-4 p-8 rounded-3xl glass-card text-center max-w-sm w-full">
+          <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg">
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-white font-semibold text-sm">Cargando workspace...</h3>
-            <p className="text-xs text-zinc-400">Preparando tu sesión de Compras</p>
+            <h3 className="font-bold text-sm">Preparando Compras Studio</h3>
+            <p className="text-xs opacity-60">Verificando sesión...</p>
           </div>
         </div>
       </div>
     );
   }
 
-  const renderSidebarContent = (expanded: boolean, variant: "desktop" | "mobile" = "desktop") => (
-    <div className="flex flex-col h-full bg-[#0d0d10] border-r border-white/8 text-zinc-300 overflow-hidden select-none">
-      {/* Brand Header */}
-      <div className="h-16 px-3 border-b border-white/8 shrink-0 flex items-center justify-between overflow-hidden">
-        <div className="flex items-center min-w-0">
-          <button
-            onClick={togglePin}
-            className="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-600/20 hover:brightness-110 transition-all flex items-center justify-center shrink-0 cursor-pointer group"
-            title={
-              expanded
-                ? isPinned
-                  ? "Desfijar barra lateral"
-                  : "Fijar barra lateral abierta"
-                : "Expandir barra lateral"
-            }
-            aria-label="Abrir o fijar menú"
-          >
-            {expanded && isPinned ? (
-              <PanelLeftClose className="w-4 h-4 group-hover:scale-105 transition-transform" />
-            ) : (
-              <PanelLeft className="w-4 h-4 group-hover:scale-105 transition-transform" />
-            )}
-          </button>
-
-          <div
-            className={`ml-3 min-w-0 transition-all duration-300 ease-in-out ${
-              expanded
-                ? "opacity-100 max-w-[160px] translate-x-0"
-                : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
-            }`}
-          >
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-extrabold text-sm text-white tracking-tight truncate whitespace-nowrap">
-                COMPRAS
-              </h1>
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                PRO
-              </span>
-            </div>
-            <p className="text-[10px] text-zinc-400 font-medium truncate whitespace-nowrap">
-              Cinemark &amp; Hoyts
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-1.5 rounded-lg bg-white/5 text-zinc-400 hover:text-white shrink-0"
-          aria-label="Cerrar menú"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Main Navigation */}
-      <div className="flex-1 min-h-0 overflow-y-auto py-3 px-2.5 space-y-5">
-        {navigationSections.map((section, sIdx) => {
-          const visibleItems = section.items.filter((item) => {
-            if (isOrdenesUser) return !item.hideForOrders;
-            if (item.href === "/interbanking") return isJulian;
-            return true;
-          });
-
-          if (visibleItems.length === 0) return null;
-
-          return (
-            <div key={section.title} className="space-y-1">
-              <div
-                className={`overflow-hidden transition-all duration-300 ${
-                  expanded ? "max-h-6 opacity-100 mb-1.5" : "max-h-0 opacity-0 mb-0 pointer-events-none"
-                }`}
-              >
-                <div className="px-2.5 text-[10px] font-bold text-zinc-500 uppercase tracking-widest truncate whitespace-nowrap">
-                  {section.title}
-                </div>
-              </div>
-
-              {!expanded && sIdx > 0 && <div className="my-2 border-t border-white/8 mx-1" />}
-
-              <nav aria-label={section.title} className="space-y-1">
-                {visibleItems.map((item) => {
-                  const routeActive = isActive(item.href, item.exact);
-                  const active = pressedHref ? pressedHref === item.href : routeActive;
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.name}
-                      href={item.href}
-                      prefetch={false}
-                      onClick={() => {
-                        setPressedHref(item.href);
-                        setSidebarOpen(false);
-                      }}
-                      title={!expanded ? item.name : undefined}
-                      className={`group flex items-center h-10 px-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 relative overflow-hidden ${
-                        active
-                          ? "text-white font-semibold"
-                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
-                      }`}
-                    >
-                      {active && (
-                        <motion.div
-                          layoutId={`sidebar-active-pill-${variant}`}
-                          transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.7 }}
-                          className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md shadow-emerald-600/20 -z-0"
-                        />
-                      )}
-
-                      <div className="w-5 h-5 shrink-0 flex items-center justify-center relative z-10">
-                        <Icon
-                          className={`w-4 h-4 transition-transform duration-150 group-hover:scale-105 ${
-                            active ? "text-white" : "text-zinc-400 group-hover:text-emerald-400"
-                          }`}
-                        />
-                      </div>
-
-                      <div
-                        className={`flex items-center justify-between flex-1 min-w-0 ml-3 relative z-10 transition-all duration-200 ${
-                          expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
-                        }`}
-                      >
-                        <span className="truncate whitespace-nowrap">{item.name}</span>
-                        {item.badge && (
-                          <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ml-1.5 ${
-                              active
-                                ? "bg-white/20 text-white"
-                                : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </div>
-
-                      {!expanded && item.badge && (
-                        <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 z-10" />
-                      )}
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Footer: Ticker + Theme + User */}
-      <div className="p-2.5 border-t border-white/8 space-y-2.5 shrink-0 bg-[#0a0a0d] overflow-hidden">
-        {/* BNA Marquee Ticker */}
-        <div
-          className={`overflow-hidden transition-all duration-300 ${
-            expanded ? "max-h-24 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+  return (
+    <div className={`min-h-screen antialiased flex flex-col ${themeClass}`}>
+      {/* ============================================================
+          FLOATING ARCHITECTURAL TOP DOCK (ZERO SIDEBAR)
+          ============================================================ */}
+      <div className="sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2 pointer-events-none">
+        <header
+          className={`pointer-events-auto max-w-[1680px] mx-auto h-14 px-2.5 sm:px-3.5 rounded-2xl border backdrop-blur-xl flex items-center justify-between gap-2 transition-all ${
+            isDarkSurface
+              ? "bg-[#0c0c10]/85 border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.65)]"
+              : theme === "sand"
+              ? "bg-[#faf8f4]/88 border-[#e2dbd0] shadow-[0_8px_28px_-6px_rgba(28,25,23,0.08)]"
+              : "bg-white/88 border-[#e6e6e2] shadow-[0_8px_28px_-6px_rgba(17,17,19,0.08)]"
           }`}
         >
-          <CotizacionesTicker isExpanded={expanded} />
-        </div>
-
-        {/* User Profile */}
-        <div className="flex items-center h-11 px-1.5 rounded-xl bg-white/[0.03] border border-white/8 overflow-hidden">
-          <div className="h-8 w-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center font-bold text-emerald-400 text-xs shrink-0">
-            {isOrdenesUser ? "OR" : user ? getCleanUsername()[0]?.toUpperCase() : "P"}
-          </div>
-
-          <div
-            className={`flex items-center justify-between flex-1 min-w-0 ml-2.5 transition-all duration-200 ${
-              expanded ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-2 pointer-events-none"
-            }`}
-          >
-            <div className="min-w-0 pr-1">
-              <p className="text-xs font-semibold text-zinc-100 truncate whitespace-nowrap leading-tight">
-                {isOrdenesUser ? "Usuario Órdenes" : user ? getCleanUsername() : "Público"}
-              </p>
-              <p className="text-[10px] text-zinc-400 truncate whitespace-nowrap flex items-center gap-1 leading-tight mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" /> Conectado
-              </p>
-            </div>
-
-            {user ? (
-              <button
-                onClick={handleLogout}
-                title="Cerrar Sesión"
-                aria-label="Cerrar Sesión"
-                className="p-1.5 rounded-lg hover:bg-red-500/15 text-zinc-400 hover:text-red-400 transition-colors shrink-0 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const themeClass =
-    theme === "light"
-      ? "light-theme"
-      : theme === "gold"
-      ? "gold-theme"
-      : "obsidian-theme";
-
-  return (
-    <div className={`min-h-screen bg-transparent text-zinc-100 antialiased ${themeClass}`}>
-      {/* Mobile Drawer Backdrop */}
-      {sidebarOpen && (
-        <div
-          onClick={() => setSidebarOpen(false)}
-          className="lg:hidden fixed inset-0 z-[45] bg-black/70 backdrop-blur-sm transition-opacity"
-        />
-      )}
-
-      {/* Desktop Sidebar */}
-      <aside
-        aria-label="Barra lateral de navegación"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        className={`hidden lg:flex fixed inset-y-0 left-0 z-[45] flex-col bg-[#0d0d10] border-r border-white/8 shadow-2xl transition-[width] duration-300 ease-in-out overflow-hidden ${
-          isExpanded ? "w-64" : "w-[68px]"
-        }`}
-      >
-        {renderSidebarContent(isExpanded, "desktop")}
-      </aside>
-
-      {/* Mobile Sliding Drawer */}
-      <aside
-        aria-label="Barra lateral móvil"
-        className={`lg:hidden fixed inset-y-0 left-0 w-72 max-w-[85vw] z-50 transform transition-transform duration-200 ease-in-out shadow-2xl ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        {renderSidebarContent(true, "mobile")}
-      </aside>
-
-      {/* Main Content Area */}
-      <div
-        className={`flex flex-col min-h-screen min-w-0 transition-[padding] duration-300 ease-in-out ${
-          isPinned ? "lg:pl-64" : "lg:pl-[68px]"
-        }`}
-      >
-        {/* Unified Executive Top Command Header */}
-        <header className="sticky top-0 z-20 bg-[#09090b]/85 backdrop-blur-xl border-b border-white/8 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          {/* Left: Brand Monogram */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-300 hover:text-white cursor-pointer"
-              aria-label="Abrir menú"
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="xl:hidden p-2 rounded-xl border border-black/10 dark:border-white/10 cursor-pointer"
+              aria-label="Menú"
             >
-              <Menu className="w-5 h-5" />
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
 
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="hidden sm:block text-[11px] text-zinc-400 truncate">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Right Utilities: Live BNA Pill + Command Search + Theme Switcher */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Radar Operativo Button (Alertas + Ahorro + Express) */}
-            {!isOrdenesUser && !publicRoute && (
-              <button
-                type="button"
-                onClick={() => setRadarOpen(true)}
-                title="Abrir Radar Operativo: alertas, ahorro y herramientas express (Alt+R)"
-                className={`h-9 px-2.5 sm:px-3 rounded-xl border flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer ${
-                  radarAlerts > 0
-                    ? "bg-amber-500/12 hover:bg-amber-500/20 border-amber-500/35 text-amber-200"
-                    : "bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-zinc-300 hover:text-white"
+            <Link href="/cotizaciones" className="flex items-center gap-2.5 group">
+              <div
+                className={`h-9 w-9 rounded-xl flex items-center justify-center font-black text-xs tracking-tighter shadow-sm transition-transform group-hover:scale-105 ${
+                  isDarkSurface
+                    ? "bg-white text-[#09090b]"
+                    : "bg-[#111113] text-white"
                 }`}
               >
-                <Radar
-                  className={`w-3.5 h-3.5 ${
-                    radarAlerts > 0 ? "text-amber-400 animate-pulse" : "text-emerald-400"
-                  }`}
-                />
-                <span className="hidden lg:inline">Radar</span>
-                {radarAlerts > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-zinc-950 font-mono font-extrabold text-[10px]">
-                    {radarAlerts}
-                  </span>
-                )}
-              </button>
-            )}
+                C&amp;H
+              </div>
+              <div className="hidden sm:block leading-none">
+                <span className="font-bold text-sm tracking-tight block">Compras</span>
+                <span className="text-[10px] opacity-55 font-medium">Studio</span>
+              </div>
+            </Link>
+          </div>
 
-            {/* Live BNA Dolar Pill */}
+          {/* Center: Floating Segmented Pill Navigation (Desktop) */}
+          <nav
+            aria-label="Navegación principal"
+            className={`hidden xl:flex items-center gap-1 p-1 rounded-xl border ${
+              isDarkSurface
+                ? "bg-white/[0.04] border-white/8"
+                : theme === "sand"
+                ? "bg-[#efeae1] border-[#e2dbd0]"
+                : "bg-[#f3f3f0] border-[#e6e6e2]"
+            }`}
+          >
+            {visibleNavItems.map((item) => {
+              const active = pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch={false}
+                  className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                    active
+                      ? "studio-nav-active"
+                      : isDarkSurface
+                      ? "text-zinc-400 hover:text-white"
+                      : "text-zinc-600 hover:text-[#111113]"
+                  }`}
+                >
+                  {active && (
+                    <motion.div
+                      layoutId="top-dock-pill"
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className={`absolute inset-0 rounded-lg -z-0 ${
+                        isDarkSurface ? "bg-white" : "bg-[#111113]"
+                      }`}
+                    />
+                  )}
+                  <Icon className="w-3.5 h-3.5 relative z-10" />
+                  <span className="relative z-10 whitespace-nowrap">{item.shortName}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right: Live USD + Radar + Search + Theme + User */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Live BNA USD Pill */}
             <button
               type="button"
               onClick={() => loadBnaRate(true)}
               title={
                 bnaDolar
-                  ? `Dólar BNA Oficial — Venta: $${bnaDolar.venta.toLocaleString("es-AR")} | Compra: $${bnaDolar.compra.toLocaleString("es-AR")}${
-                      bnaDolar.horaActualizacion ? ` (${bnaDolar.horaActualizacion}hs)` : ""
-                    }\nClic para actualizar`
-                  : "Actualizar cotización Dólar BNA"
+                  ? `Dólar BNA Oficial — Venta: $${bnaDolar.venta.toLocaleString("es-AR")} | Compra: $${bnaDolar.compra.toLocaleString("es-AR")}\nClic para actualizar`
+                  : "Actualizar Dólar BNA"
               }
-              className="hidden md:inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 text-xs transition-all cursor-pointer"
+              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
+                isDarkSurface
+                  ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/10"
+                  : "bg-[#f3f3f0] hover:bg-[#eaeae5] border-[#e5e5e0]"
+              }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                USD BNA
-              </span>
-              <span className="font-mono font-bold text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">USD</span>
+              <span className="font-mono font-bold text-emerald-600">
                 {bnaDolar ? `$${bnaDolar.venta.toLocaleString("es-AR")}` : "—"}
               </span>
-              <RefreshCw
-                className={`w-3 h-3 text-emerald-400/70 ${refreshingBna ? "animate-spin" : ""}`}
-              />
+              <RefreshCw className={`w-3 h-3 opacity-50 ${refreshingBna ? "animate-spin" : ""}`} />
             </button>
+
+            {/* Radar Operativo Pill */}
+            {!isOrdenesUser && !publicRoute && (
+              <button
+                type="button"
+                onClick={() => setRadarOpen(true)}
+                title="Radar Operativo (Alt+R)"
+                className={`h-9 px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  radarAlerts > 0
+                    ? "bg-amber-500/15 border-amber-500/40 text-amber-700"
+                    : isDarkSurface
+                    ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/10"
+                    : "bg-[#f3f3f0] hover:bg-[#eaeae5] border-[#e5e5e0]"
+                }`}
+              >
+                <Radar className={`w-3.5 h-3.5 ${radarAlerts > 0 ? "text-amber-500 animate-pulse" : "text-indigo-500"}`} />
+                <span className="hidden lg:inline">Radar</span>
+                {radarAlerts > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono font-bold text-[10px]">
+                    {radarAlerts}
+                  </span>
+                )}
+              </button>
+            )}
 
             {/* Quick Universal Search */}
             {!isOrdenesUser && (
@@ -731,81 +470,162 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                   setOpenedByShortcut(false);
                   setCommandOpen(true);
                 }}
-                title="Buscador Universal y Cuentas Solomon (⌘K)"
-                className="h-9 px-2.5 sm:px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center gap-2 text-zinc-300 hover:text-white transition-all cursor-pointer"
+                title="Buscador Universal & Solomon (⌘K)"
+                className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs transition-all cursor-pointer ${
+                  isDarkSurface
+                    ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/10"
+                    : "bg-[#f3f3f0] hover:bg-[#eaeae5] border-[#e5e5e0]"
+                }`}
               >
-                <Search className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="hidden sm:inline text-xs font-medium text-zinc-400">
-                  Buscar / Solomon...
-                </span>
-                <kbd className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-black/40 border border-white/10 text-zinc-400">
-                  ⌘K
-                </kbd>
+                <Search className="w-3.5 h-3.5 opacity-70" />
+                <kbd className="hidden sm:inline-block text-[10px] font-mono opacity-60">⌘K</kbd>
               </button>
             )}
 
-            {/* Compact 3-Theme Switcher */}
-            <div className="hidden sm:flex items-center p-0.5 rounded-xl bg-white/[0.04] border border-white/10">
+            {/* 3-Theme Segmented Switcher */}
+            <div
+              className={`hidden sm:flex items-center p-0.5 rounded-xl border ${
+                isDarkSurface
+                  ? "bg-white/[0.04] border-white/10"
+                  : "bg-[#f3f3f0] border-[#e5e5e0]"
+              }`}
+            >
               <button
                 type="button"
-                onClick={() => setTheme("dark")}
-                title="Tema Nocturno (Obsidian Emerald)"
+                onClick={() => setTheme("studio")}
+                title="Studio Claro (Default)"
                 className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  theme === "dark"
-                    ? "bg-emerald-600 text-white shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme("light")}
-                title="Tema Claro (Ejecutivo)"
-                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  theme === "light"
-                    ? "bg-emerald-600 text-white shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                  theme === "studio"
+                    ? "studio-solid-btn shadow-sm"
+                    : "opacity-55 hover:opacity-100"
                 }`}
               >
                 <Sun className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setTheme("gold")}
-                title="Tema Cinema Gold"
+                onClick={() => setTheme("midnight")}
+                title="Midnight Carbon (OLED)"
                 className={`p-1.5 rounded-lg transition-all cursor-pointer ${
-                  theme === "gold"
-                    ? "bg-amber-600 text-white shadow-sm"
-                    : "text-zinc-400 hover:text-zinc-200"
+                  theme === "midnight"
+                    ? "studio-solid-btn shadow-sm"
+                    : "opacity-55 hover:opacity-100"
                 }`}
               >
-                <Crown className="w-3.5 h-3.5" />
+                <Moon className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme("sand")}
+                title="Editorial Arena"
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  theme === "sand"
+                    ? "studio-solid-btn shadow-sm"
+                    : "opacity-55 hover:opacity-100"
+                }`}
+              >
+                <Palette className="w-3.5 h-3.5" />
               </button>
             </div>
 
             <button
               type="button"
               onClick={toggleTheme}
-              title="Cambiar tema visual"
-              className="sm:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-zinc-300 cursor-pointer"
+              title="Cambiar tema"
+              className="sm:hidden p-2 rounded-xl border border-black/10 cursor-pointer"
             >
-              {theme === "dark" ? (
-                <Moon className="w-4 h-4 text-emerald-400" />
-              ) : theme === "light" ? (
-                <Sun className="w-4 h-4 text-amber-500" />
-              ) : (
-                <Crown className="w-4 h-4 text-amber-400" />
-              )}
+              {theme === "studio" ? <Sun className="w-4 h-4" /> : theme === "midnight" ? <Moon className="w-4 h-4" /> : <Palette className="w-4 h-4" />}
             </button>
+
+            {/* User Pill + Logout */}
+            <div
+              className={`flex items-center gap-2 h-9 pl-1.5 pr-2 rounded-xl border ${
+                isDarkSurface
+                  ? "bg-white/[0.04] border-white/10"
+                  : "bg-[#f3f3f0] border-[#e5e5e0]"
+              }`}
+            >
+              <div className="h-6 w-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                {isOrdenesUser ? "OR" : user ? getCleanUsername()[0]?.toUpperCase() : "P"}
+              </div>
+              <span className="hidden md:inline text-xs font-semibold max-w-[90px] truncate">
+                {isOrdenesUser ? "Órdenes" : user ? getCleanUsername() : "Público"}
+              </span>
+              {user && (
+                <button
+                  onClick={handleLogout}
+                  title="Cerrar sesión"
+                  aria-label="Cerrar sesión"
+                  className="p-1 rounded-md opacity-60 hover:opacity-100 hover:text-rose-500 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
-        {/* Main Workspace Content */}
-        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-[1800px] mx-auto">
-          {children}
-        </main>
+        {/* Mobile Floating Dropdown Menu */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ duration: 0.16 }}
+              className={`xl:hidden pointer-events-auto mt-2 max-w-[1680px] mx-auto p-2 rounded-2xl border shadow-2xl grid grid-cols-2 sm:grid-cols-3 gap-1.5 ${
+                isDarkSurface
+                  ? "bg-[#0d0d11]/95 border-white/10"
+                  : "bg-white/95 border-[#e6e6e2]"
+              }`}
+            >
+              {visibleNavItems.map((item) => {
+                const active = pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    prefetch={false}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      active
+                        ? "studio-nav-active"
+                        : isDarkSurface
+                        ? "hover:bg-white/[0.06] text-zinc-300"
+                        : "hover:bg-[#f3f3f0] text-zinc-700"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.name}</span>
+                  </Link>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
+
+      {/* ============================================================
+          ARCHITECTURAL EDITORIAL PAGE HEADER + FULL-WIDTH WORKSPACE
+          ============================================================ */}
+      <main id="main-content" className="flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-14">
+        <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-4 border-b border-black/[0.07] dark:border-white/[0.07]">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{title}</h1>
+            {subtitle && <p className="text-xs sm:text-sm opacity-60 mt-0.5">{subtitle}</p>}
+          </div>
+          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono opacity-50">
+            <span>Alt+1..5 navegar</span>
+            <span>•</span>
+            <span>Alt+R radar</span>
+            <span>•</span>
+            <span>⌘K buscar</span>
+          </div>
+        </div>
+
+        {children}
+      </main>
 
       {/* Global Command Palette Modal */}
       <HomeSearchModal
@@ -813,9 +633,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         openedByShortcut={openedByShortcut}
         isSubModalOpen={Boolean(selectedQuoteFromSearch)}
         onClose={() => setCommandOpen(false)}
-        onSelectCotizacion={(quote) => {
-          setSelectedQuoteFromSearch(quote);
-        }}
+        onSelectCotizacion={(quote) => setSelectedQuoteFromSearch(quote)}
       />
 
       {selectedQuoteFromSearch && (
@@ -833,15 +651,15 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-[90] bg-emerald-950/70 backdrop-blur-md border-4 border-dashed border-emerald-400/70 m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none select-none [&_*]:pointer-events-none"
+            className="fixed inset-0 z-[90] bg-indigo-950/60 backdrop-blur-md border-4 border-dashed border-indigo-400 m-3 rounded-3xl flex flex-col items-center justify-center pointer-events-none select-none"
           >
-            <div className="p-6 rounded-3xl bg-[#0d1110]/95 border border-emerald-400/30 shadow-2xl flex flex-col items-center text-center max-w-md">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 mb-3">
+            <div className="p-6 rounded-3xl bg-white text-[#111113] shadow-2xl flex flex-col items-center text-center max-w-md">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mb-3">
                 <UploadCloud className="w-7 h-7 animate-bounce" />
               </div>
-              <h3 className="text-base font-bold text-white">Bandeja de Entrada Inteligente</h3>
-              <p className="text-xs text-zinc-300 mt-1">
-                Soltá tu archivo (PDF, Excel o presupuesto) para enviarlo a Cotizaciones o Proveedores.
+              <h3 className="text-base font-bold">Bandeja Inteligente</h3>
+              <p className="text-xs text-zinc-500 mt-1">
+                Soltá tu PDF o Excel para enviarlo directo a Cotizaciones o Proveedores.
               </p>
             </div>
           </motion.div>
@@ -851,67 +669,55 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
       {/* Universal Dropped File Router Modal */}
       <AnimatePresence>
         {droppedFile && (
-          <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              className="w-full max-w-lg rounded-2xl bg-[#111114] border border-white/15 shadow-2xl overflow-hidden"
+              className="w-full max-w-lg rounded-3xl glass-card overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#0d0d10]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <div className="px-5 py-4 border-b border-black/8 flex items-center justify-between">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
                     {droppedFile.name.match(/\.(xlsx|xls|csv)$/i) ? (
-                      <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+                      <FileSpreadsheet className="w-5 h-5" />
                     ) : (
-                      <FileText className="w-5 h-5 text-emerald-400" />
+                      <FileText className="w-5 h-5" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-white truncate max-w-[280px]">
-                      {droppedFile.name}
-                    </h3>
-                    <p className="text-[11px] text-zinc-400 font-mono">
-                      {(droppedFile.size / 1024).toFixed(1)} KB • Bandeja Inteligente
+                    <h3 className="text-sm font-bold truncate max-w-[280px]">{droppedFile.name}</h3>
+                    <p className="text-[11px] opacity-60 font-mono">
+                      {(droppedFile.size / 1024).toFixed(1)} KB
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setDroppedFile(null)}
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="p-5 space-y-2.5">
-                <p className="text-xs text-zinc-300 mb-3">¿Qué querés hacer con este archivo?</p>
-
                 <button
                   onClick={() => {
                     const f = droppedFile;
                     setDroppedFile(null);
-                    toast.info(
-                      "Abriendo Cotizaciones",
-                      `Usá el botón Importar con IA para procesar ${f.name}`
-                    );
+                    toast.info("Abriendo Cotizaciones", `Usá Importar con IA para procesar ${f.name}`);
                     router.push("/cotizaciones");
                   }}
-                  className="w-full p-3.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-between text-left transition-all cursor-pointer group"
+                  className="w-full p-3.5 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-between text-left transition-all cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <Scale className="w-5 h-5 text-emerald-400 shrink-0" />
+                    <Scale className="w-5 h-5 text-indigo-600 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-white">
-                        Procesar como Cotización (IA / Excel)
-                      </p>
-                      <p className="text-[11px] text-zinc-400">
-                        Extraer ítems, precios y proveedor automáticamente en el comparador
-                      </p>
+                      <p className="text-xs font-bold">Procesar como Cotización (IA / Excel)</p>
+                      <p className="text-[11px] opacity-65">Extraer ítems y precios en el comparador</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-emerald-400 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-indigo-600" />
                 </button>
 
                 <button
@@ -919,18 +725,16 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                     setDroppedFile(null);
                     router.push("/proveedores");
                   }}
-                  className="w-full p-3.5 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 flex items-center justify-between text-left transition-all cursor-pointer group"
+                  className="w-full p-3.5 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-between text-left transition-all cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
-                    <Sparkles className="w-5 h-5 text-teal-400 shrink-0" />
+                    <Sparkles className="w-5 h-5 text-emerald-600 shrink-0" />
                     <div>
-                      <p className="text-xs font-bold text-white">Analizar en Proveedores IA</p>
-                      <p className="text-[11px] text-zinc-400">
-                        Abrir el directorio y Copiloto IA de proveedores
-                      </p>
+                      <p className="text-xs font-bold">Analizar en Proveedores IA</p>
+                      <p className="text-[11px] opacity-65">Abrir el directorio y Copiloto IA</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-teal-400 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-emerald-600" />
                 </button>
               </div>
             </motion.div>

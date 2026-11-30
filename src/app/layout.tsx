@@ -9,18 +9,18 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://finanzas.jariel.co
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#09090b",
+  themeColor: "#f7f7f5",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Compras • Cinemark & Hoyts",
-    template: "%s | Compras • Cinemark & Hoyts",
+    default: "Compras Studio • Cinemark & Hoyts",
+    template: "%s | Compras Studio",
   },
   description:
-    "Centro operativo de Compras de Cinemark & Hoyts: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
-  applicationName: "Compras • Cinemark & Hoyts",
+    "Plataforma moderna de Compras de Cinemark & Hoyts: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
+  applicationName: "Compras Studio",
   authors: [{ name: "Cinemark & Hoyts - Compras" }],
   generator: "Next.js",
   keywords: [
@@ -43,16 +43,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "es_AR",
     url: "/cotizaciones",
-    siteName: "Compras • Cinemark & Hoyts",
-    title: "Compras • Cinemark & Hoyts",
+    siteName: "Compras Studio • Cinemark & Hoyts",
+    title: "Compras Studio • Cinemark & Hoyts",
     description:
-      "Centro operativo de Compras: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
+      "Plataforma moderna de Compras: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Compras • Cinemark & Hoyts",
+    title: "Compras Studio • Cinemark & Hoyts",
     description:
-      "Centro operativo de Compras: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
+      "Plataforma moderna de Compras: Cotizaciones, Pendientes, Proveedores, Distribución, Calculadora e Interbanking.",
   },
   robots: {
     index: true,
@@ -71,11 +71,11 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-full flex flex-col bg-[#09090b] text-zinc-100 selection:bg-emerald-500/30 selection:text-emerald-200">
+      <body className="min-h-full flex flex-col bg-[#f7f7f5] text-[#111113] selection:bg-indigo-600/15 selection:text-indigo-900">
         <AuthProvider>
           <ThemeProvider>
             <ToastProvider>{children}</ToastProvider>

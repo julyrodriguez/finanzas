@@ -2,394 +2,498 @@
 
 @layer base {
   :root {
-    --font-geist-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-    --font-geist-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    --bg-canvas: #09090b;
-    --bg-surface: #111114;
-    --bg-elevated: #18181c;
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --accent: #10b981;
-    --accent-hover: #059669;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   body {
-    background-color: var(--bg-canvas);
-    color: #f4f4f5;
-    font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
-    background-image:
-      radial-gradient(ellipse 75% 45% at 50% -15%, rgba(16, 185, 129, 0.10), transparent),
-      radial-gradient(ellipse 40% 30% at 95% 0%, rgba(20, 184, 166, 0.06), transparent),
-      linear-gradient(180deg, #09090b 0%, #0c0c0f 100%);
-    background-attachment: fixed;
+    font-family: var(--font-sans);
     min-height: 100vh;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 
   .font-mono,
   table td,
   input[type="number"] {
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 }
 
 /* ============================================================
-   OBSIDIAN EMERALD DESIGN SYSTEM (DEFAULT)
+   1. SWISS EDITORIAL STUDIO (DEFAULT — ULTRA-MODERN DAYLIGHT)
    ============================================================ */
 
-.glass-panel {
-  background: rgba(17, 17, 20, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 8px 30px -6px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(14px);
+.studio-theme {
+  background-color: #f7f7f5 !important;
+  color: #111113 !important;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(17, 17, 19, 0.055) 1px, transparent 0),
+    radial-gradient(ellipse 80% 35% at 50% -10%, rgba(79, 70, 229, 0.08), transparent) !important;
+  background-size: 24px 24px, 100% 100% !important;
+  background-attachment: fixed !important;
 }
 
-.glass-card {
-  background: #111114;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.35);
-  transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), transform 0.2s var(--ease-out);
+.studio-theme .glass-card,
+.studio-theme .glass-panel {
+  background: #ffffff !important;
+  border: 1px solid #e7e7e3 !important;
+  border-radius: 22px !important;
+  box-shadow:
+    0 1px 2px rgba(17, 17, 19, 0.04),
+    0 8px 24px -8px rgba(17, 17, 19, 0.06) !important;
 }
 
-.glass-card:hover {
-  border-color: rgba(16, 185, 129, 0.28);
+.studio-theme .glass-card:hover {
+  border-color: #d4d4ce !important;
+  box-shadow:
+    0 2px 4px rgba(17, 17, 19, 0.05),
+    0 14px 32px -10px rgba(79, 70, 229, 0.10) !important;
 }
 
-/* Harmonize legacy dark-navy surfaces across modules into Obsidian Carbon */
-.obsidian-theme [class*="bg-[#0a0e17]"],
-.obsidian-theme [class*="bg-[#080c16]"],
-.obsidian-theme [class*="bg-[#0b0f19]"],
-.obsidian-theme [class*="bg-[#0d121c]"],
-.obsidian-theme [class*="bg-[#0d131f]"],
-.obsidian-theme [class*="bg-[#0a0f1c]"],
-.obsidian-theme [class*="bg-[#070a12]"] {
-  background-color: #0e0e11 !important;
+/* Convert all dark container cards across modules into crisp pure-white Swiss cards */
+.studio-theme [class*="bg-[#0"],
+.studio-theme [class*="bg-[#1"],
+.studio-theme [class*="bg-slate-900"],
+.studio-theme [class*="bg-slate-950"],
+.studio-theme [class*="bg-zinc-900"],
+.studio-theme [class*="bg-zinc-950"],
+.studio-theme [class*="via-[#0"],
+.studio-theme [class*="to-[#0"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #e6e6e2 !important;
+  box-shadow: 0 1px 3px rgba(17, 17, 19, 0.04) !important;
 }
 
-.obsidian-theme [class*="bg-[#0f1422]"],
-.obsidian-theme [class*="bg-[#111726]"],
-.obsidian-theme [class*="bg-[#0e1322]"],
-.obsidian-theme [class*="bg-[#0e1424]"],
-.obsidian-theme [class*="bg-[#141b2d]"] {
-  background-color: #141418 !important;
+/* Subtle recessed wells & chips */
+.studio-theme [class*="bg-white/[0.02]"],
+.studio-theme [class*="bg-white/[0.03]"],
+.studio-theme [class*="bg-white/[0.04]"],
+.studio-theme [class*="bg-white/[0.05]"],
+.studio-theme [class*="bg-white/[0.06]"],
+.studio-theme [class*="bg-white/5"],
+.studio-theme [class*="bg-white/10"],
+.studio-theme [class*="bg-black/30"],
+.studio-theme [class*="bg-black/40"],
+.studio-theme [class*="bg-black/50"],
+.studio-theme [class*="bg-slate-800"],
+.studio-theme [class*="bg-zinc-800"] {
+  background-color: #f3f3f0 !important;
+  border-color: #e5e5e0 !important;
 }
 
-/* Harmonize primary blue/indigo buttons into crisp Emerald-Teal */
-.obsidian-theme button[class*="bg-blue-600"],
-.obsidian-theme button[class*="bg-indigo-600"],
-.obsidian-theme a[class*="bg-blue-600"],
-.obsidian-theme a[class*="bg-indigo-600"] {
-  background-color: #059669 !important;
-  border-color: rgba(52, 211, 153, 0.4) !important;
+.studio-theme [class*="border-white/"] {
+  border-color: #e6e6e2 !important;
 }
 
-.obsidian-theme button[class*="bg-blue-600"]:hover,
-.obsidian-theme button[class*="bg-indigo-600"]:hover,
-.obsidian-theme a[class*="bg-blue-600"]:hover,
-.obsidian-theme a[class*="bg-indigo-600"]:hover {
-  background-color: #047857 !important;
+/* Crisp Editorial Typography */
+.studio-theme h1,
+.studio-theme h2,
+.studio-theme h3,
+.studio-theme h4,
+.studio-theme .text-white,
+.studio-theme .text-slate-100,
+.studio-theme .text-zinc-100,
+.studio-theme .text-gray-100 {
+  color: #111113 !important;
 }
 
-/* Custom Scrollbar */
+.studio-theme .text-slate-200,
+.studio-theme .text-zinc-200,
+.studio-theme .text-gray-200,
+.studio-theme .text-slate-300,
+.studio-theme .text-zinc-300,
+.studio-theme .text-gray-300 {
+  color: #3f3f46 !important;
+}
+
+.studio-theme .text-slate-400,
+.studio-theme .text-zinc-400,
+.studio-theme .text-gray-400,
+.studio-theme .text-slate-500,
+.studio-theme .text-zinc-500 {
+  color: #71717a !important;
+}
+
+/* Deepen pastel dark-mode badge inks so they pop cleanly on white */
+.studio-theme .text-emerald-300,
+.studio-theme .text-emerald-400 {
+  color: #047857 !important;
+}
+.studio-theme .text-teal-300,
+.studio-theme .text-teal-400 {
+  color: #0f766e !important;
+}
+.studio-theme .text-amber-200,
+.studio-theme .text-amber-300,
+.studio-theme .text-amber-400 {
+  color: #b45309 !important;
+}
+.studio-theme .text-sky-300,
+.studio-theme .text-sky-400,
+.studio-theme .text-cyan-300,
+.studio-theme .text-cyan-400 {
+  color: #0369a1 !important;
+}
+.studio-theme .text-indigo-300,
+.studio-theme .text-indigo-400,
+.studio-theme .text-blue-300,
+.studio-theme .text-blue-400 {
+  color: #4338ca !important;
+}
+.studio-theme .text-rose-300,
+.studio-theme .text-rose-400,
+.studio-theme .text-red-300,
+.studio-theme .text-red-400 {
+  color: #be123c !important;
+}
+.studio-theme .text-purple-300,
+.studio-theme .text-purple-400 {
+  color: #6d28d9 !important;
+}
+
+/* Primary solid buttons keep crisp white ink & bold modern Cobalt/Graphite fill */
+.studio-theme button[class*="bg-emerald-600"],
+.studio-theme button[class*="bg-indigo-600"],
+.studio-theme button[class*="bg-blue-600"],
+.studio-theme button[class*="bg-sky-500"],
+.studio-theme button[class*="bg-sky-600"],
+.studio-theme button[class*="bg-rose-600"],
+.studio-theme button[class*="bg-red-600"],
+.studio-theme button[class*="bg-purple-600"],
+.studio-theme button[class*="bg-gradient-to-r"],
+.studio-theme a[class*="bg-emerald-600"],
+.studio-theme a[class*="bg-indigo-600"],
+.studio-theme .studio-solid-btn {
+  background-color: #111113 !important;
+  background-image: none !important;
+  border-color: #111113 !important;
+  color: #ffffff !important;
+}
+
+.studio-theme button[class*="bg-emerald-600"]:hover,
+.studio-theme button[class*="bg-indigo-600"]:hover,
+.studio-theme button[class*="bg-blue-600"]:hover,
+.studio-theme button[class*="bg-gradient-to-r"]:hover,
+.studio-theme .studio-solid-btn:hover {
+  background-color: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+}
+
+.studio-theme button[class*="bg-emerald-600"] *,
+.studio-theme button[class*="bg-indigo-600"] *,
+.studio-theme button[class*="bg-blue-600"] *,
+.studio-theme button[class*="bg-sky-500"] *,
+.studio-theme button[class*="bg-sky-600"] *,
+.studio-theme button[class*="bg-rose-600"] *,
+.studio-theme button[class*="bg-purple-600"] *,
+.studio-theme button[class*="bg-gradient-to-r"] *,
+.studio-theme a[class*="bg-emerald-600"] *,
+.studio-theme .studio-solid-btn * {
+  color: #ffffff !important;
+}
+
+/* Preserve active nav pill */
+.studio-theme .studio-nav-active {
+  background-color: #111113 !important;
+  color: #ffffff !important;
+}
+.studio-theme .studio-nav-active * {
+  color: #ffffff !important;
+}
+
+/* Inputs & Controls */
+.studio-theme input,
+.studio-theme select,
+.studio-theme textarea {
+  background-color: #f6f6f4 !important;
+  border: 1px solid #dfdfd9 !important;
+  color: #111113 !important;
+  border-radius: 12px !important;
+}
+
+.studio-theme input:focus,
+.studio-theme select:focus,
+.studio-theme textarea:focus {
+  background-color: #ffffff !important;
+  border-color: #4f46e5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14) !important;
+  outline: none !important;
+}
+
+.studio-theme input::placeholder,
+.studio-theme textarea::placeholder {
+  color: #9ca3af !important;
+}
+
+/* Tables */
+.studio-theme thead,
+.studio-theme th {
+  background-color: #fafaf8 !important;
+  color: #52525b !important;
+  border-bottom: 1px solid #e7e7e3 !important;
+}
+
+.studio-theme tbody tr {
+  border-color: #f0f0ec !important;
+}
+
+.studio-theme tbody tr:hover {
+  background-color: #fafaf7 !important;
+}
+
+/* Modal backdrops stay clean dark glass */
+.studio-theme [class*="bg-black/65"],
+.studio-theme [class*="bg-black/70"],
+.studio-theme [class*="bg-black/75"],
+.studio-theme [class*="bg-black/80"] {
+  background-color: rgba(17, 17, 19, 0.45) !important;
+}
+
+/* ============================================================
+   2. MIDNIGHT CARBON (ULTRA-MINIMAL PITCH OLED & VIOLET)
+   ============================================================ */
+
+.midnight-theme {
+  background-color: #050507 !important;
+  color: #fafafa !important;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.045) 1px, transparent 0),
+    radial-gradient(ellipse 70% 35% at 50% -10%, rgba(99, 102, 241, 0.16), transparent) !important;
+  background-size: 24px 24px, 100% 100% !important;
+  background-attachment: fixed !important;
+}
+
+.midnight-theme .glass-card,
+.midnight-theme .glass-panel {
+  background: #0d0d11 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.7) !important;
+}
+
+.midnight-theme [class*="bg-[#0d1222]"],
+.midnight-theme [class*="bg-[#090d18]"],
+.midnight-theme [class*="bg-[#080b15]"],
+.midnight-theme [class*="bg-[#0f1422]"],
+.midnight-theme [class*="bg-[#111114]"] {
+  background-color: #0e0e12 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.midnight-theme input,
+.midnight-theme select,
+.midnight-theme textarea {
+  background-color: #09090c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #fafafa !important;
+  border-radius: 12px !important;
+}
+
+.midnight-theme input:focus,
+.midnight-theme select:focus,
+.midnight-theme textarea:focus {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
+  outline: none !important;
+}
+
+.midnight-theme button[class*="bg-emerald-600"],
+.midnight-theme button[class*="bg-blue-600"],
+.midnight-theme .studio-solid-btn {
+  background-color: #6366f1 !important;
+  background-image: none !important;
+  border-color: #818cf8 !important;
+  color: #ffffff !important;
+}
+
+.midnight-theme button[class*="bg-emerald-600"]:hover,
+.midnight-theme .studio-solid-btn:hover {
+  background-color: #4f46e5 !important;
+}
+
+.midnight-theme .studio-nav-active {
+  background-color: #fafafa !important;
+  color: #09090b !important;
+}
+.midnight-theme .studio-nav-active * {
+  color: #09090b !important;
+}
+
+/* ============================================================
+   3. EDITORIAL SAND (WARM TITANIUM & TERRACOTTA)
+   ============================================================ */
+
+.sand-theme {
+  background-color: #f1ede6 !important;
+  color: #1c1917 !important;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(28, 25, 23, 0.05) 1px, transparent 0),
+    radial-gradient(ellipse 75% 35% at 50% -10%, rgba(217, 119, 6, 0.09), transparent) !important;
+  background-size: 24px 24px, 100% 100% !important;
+  background-attachment: fixed !important;
+}
+
+.sand-theme .glass-card,
+.sand-theme .glass-panel,
+.sand-theme [class*="bg-[#0"],
+.sand-theme [class*="bg-[#1"],
+.sand-theme [class*="bg-slate-900"],
+.sand-theme [class*="bg-slate-950"],
+.sand-theme [class*="bg-zinc-900"],
+.sand-theme [class*="bg-zinc-950"] {
+  background-color: #faf8f4 !important;
+  background-image: none !important;
+  border-color: #e2dbd0 !important;
+  box-shadow: 0 2px 12px -4px rgba(28, 25, 23, 0.06) !important;
+}
+
+.sand-theme [class*="bg-white/"],
+.sand-theme [class*="bg-black/"],
+.sand-theme [class*="bg-slate-800"],
+.sand-theme [class*="bg-zinc-800"] {
+  background-color: #efeae1 !important;
+  border-color: #e2dbd0 !important;
+}
+
+.sand-theme [class*="border-white/"] {
+  border-color: #e2dbd0 !important;
+}
+
+.sand-theme h1,
+.sand-theme h2,
+.sand-theme h3,
+.sand-theme h4,
+.sand-theme .text-white,
+.sand-theme .text-slate-100,
+.sand-theme .text-zinc-100 {
+  color: #1c1917 !important;
+}
+
+.sand-theme .text-slate-200,
+.sand-theme .text-zinc-200,
+.sand-theme .text-slate-300,
+.sand-theme .text-zinc-300 {
+  color: #44403c !important;
+}
+
+.sand-theme .text-slate-400,
+.sand-theme .text-zinc-400,
+.sand-theme .text-slate-500,
+.sand-theme .text-zinc-500 {
+  color: #78716c !important;
+}
+
+.sand-theme .text-emerald-300,
+.sand-theme .text-emerald-400 {
+  color: #047857 !important;
+}
+.sand-theme .text-amber-200,
+.sand-theme .text-amber-300,
+.sand-theme .text-amber-400 {
+  color: #b45309 !important;
+}
+.sand-theme .text-sky-300,
+.sand-theme .text-sky-400 {
+  color: #0369a1 !important;
+}
+.sand-theme .text-indigo-300,
+.sand-theme .text-indigo-400 {
+  color: #b45309 !important;
+}
+.sand-theme .text-rose-300,
+.sand-theme .text-rose-400 {
+  color: #be123c !important;
+}
+
+.sand-theme button[class*="bg-emerald-600"],
+.sand-theme button[class*="bg-indigo-600"],
+.sand-theme button[class*="bg-blue-600"],
+.sand-theme button[class*="bg-gradient-to-r"],
+.sand-theme .studio-solid-btn,
+.sand-theme .studio-nav-active {
+  background-color: #1c1917 !important;
+  background-image: none !important;
+  border-color: #1c1917 !important;
+  color: #faf8f4 !important;
+}
+
+.sand-theme button[class*="bg-emerald-600"]:hover,
+.sand-theme button[class*="bg-indigo-600"]:hover,
+.sand-theme .studio-solid-btn:hover {
+  background-color: #b45309 !important;
+  border-color: #b45309 !important;
+}
+
+.sand-theme button[class*="bg-emerald-600"] *,
+.sand-theme button[class*="bg-indigo-600"] *,
+.sand-theme button[class*="bg-gradient-to-r"] *,
+.sand-theme .studio-solid-btn *,
+.sand-theme .studio-nav-active * {
+  color: #faf8f4 !important;
+}
+
+.sand-theme input,
+.sand-theme select,
+.sand-theme textarea {
+  background-color: #f3eee6 !important;
+  border: 1px solid #d9d0c3 !important;
+  color: #1c1917 !important;
+  border-radius: 12px !important;
+}
+
+.sand-theme input:focus,
+.sand-theme select:focus,
+.sand-theme textarea:focus {
+  background-color: #ffffff !important;
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16) !important;
+  outline: none !important;
+}
+
+.sand-theme thead,
+.sand-theme th {
+  background-color: #f5f1ea !important;
+  color: #57534e !important;
+  border-bottom: 1px solid #e2dbd0 !important;
+}
+
+.sand-theme [class*="bg-black/65"],
+.sand-theme [class*="bg-black/70"],
+.sand-theme [class*="bg-black/75"],
+.sand-theme [class*="bg-black/80"] {
+  background-color: rgba(28, 25, 23, 0.45) !important;
+}
+
+/* ============================================================
+   SHARED SCROLLBARS, TICKER & MICRO-INTERACTIONS
+   ============================================================ */
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(113, 113, 122, 0.3);
   border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.45);
+  background: rgba(79, 70, 229, 0.5);
 }
-
-/* Inputs & Form Controls */
-input,
-select,
-textarea {
-  background-color: #0c0c0f;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #f4f4f5;
-  border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
-  outline: none;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: #71717a;
-}
-
-/* Tables */
-table th {
-  background-color: #111115;
-  color: #a1a1aa;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 0.68rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-table tr {
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
-table tr:hover {
-  background-color: rgba(255, 255, 255, 0.025);
-}
-
-/* ============================================================
-   ALABASTER LIGHT DESIGN SYSTEM (EXECUTIVE DAYLIGHT)
-   ============================================================ */
-
-.light-theme {
-  background-color: #f4f6f8 !important;
-  color: #0f172a !important;
-  background-image:
-    radial-gradient(ellipse 75% 40% at 50% -10%, rgba(16, 185, 129, 0.08), transparent),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
-  background-attachment: fixed !important;
-}
-
-.light-theme aside {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  color: #334155 !important;
-  box-shadow: 1px 0 12px rgba(15, 23, 42, 0.04) !important;
-}
-
-.light-theme header {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  border-color: #e2e8f0 !important;
-  color: #0f172a !important;
-}
-
-.light-theme h1,
-.light-theme h2,
-.light-theme h3,
-.light-theme h4,
-.light-theme .text-white,
-.light-theme .text-zinc-100,
-.light-theme .text-slate-100,
-.light-theme .text-gray-100 {
-  color: #0f172a !important;
-}
-
-/* Preserve white text on solid colored primary buttons & badges */
-.light-theme button[class*="bg-emerald-600"],
-.light-theme button[class*="bg-emerald-500"],
-.light-theme button[class*="bg-blue-600"],
-.light-theme button[class*="bg-indigo-600"],
-.light-theme button[class*="bg-red-600"],
-.light-theme button[class*="bg-rose-600"],
-.light-theme button[class*="bg-amber-600"],
-.light-theme button[class*="bg-gradient-to-r"],
-.light-theme a[class*="bg-emerald-600"],
-.light-theme a[class*="bg-blue-600"],
-.light-theme a[class*="bg-indigo-600"] {
-  color: #ffffff !important;
-}
-
-.light-theme button[class*="bg-emerald-600"] *,
-.light-theme button[class*="bg-blue-600"] *,
-.light-theme button[class*="bg-indigo-600"] *,
-.light-theme a[class*="bg-emerald-600"] * {
-  color: #ffffff !important;
-}
-
-.light-theme .text-slate-200,
-.light-theme .text-zinc-200,
-.light-theme .text-gray-200,
-.light-theme .text-slate-300,
-.light-theme .text-zinc-300,
-.light-theme .text-gray-300 {
-  color: #334155 !important;
-}
-
-.light-theme .text-slate-400,
-.light-theme .text-zinc-400,
-.light-theme .text-gray-400,
-.light-theme .text-slate-500,
-.light-theme .text-zinc-500 {
-  color: #64748b !important;
-}
-
-.light-theme .glass-card,
-.light-theme .glass-panel {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
-}
-
-.light-theme .glass-card:hover {
-  border-color: rgba(16, 185, 129, 0.45) !important;
-}
-
-.light-theme [class*="bg-[#0"],
-.light-theme [class*="bg-[#1"],
-.light-theme [class*="bg-slate-900"],
-.light-theme [class*="bg-slate-950"],
-.light-theme [class*="bg-zinc-900"],
-.light-theme [class*="bg-zinc-950"] {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
-}
-
-.light-theme [class*="bg-slate-800"],
-.light-theme [class*="bg-zinc-800"],
-.light-theme [class*="bg-white/5"],
-.light-theme [class*="bg-white/[0.03]"],
-.light-theme [class*="bg-white/[0.04]"],
-.light-theme [class*="bg-black/30"],
-.light-theme [class*="bg-black/40"],
-.light-theme [class*="bg-black/50"] {
-  background-color: #f1f5f9 !important;
-  border-color: #e2e8f0 !important;
-}
-
-.light-theme [class*="border-white/"] {
-  border-color: #e2e8f0 !important;
-}
-
-.light-theme input,
-.light-theme select,
-.light-theme textarea {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
-}
-
-.light-theme input:focus,
-.light-theme select:focus,
-.light-theme textarea:focus {
-  background-color: #ffffff !important;
-  border-color: #059669 !important;
-  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.18) !important;
-}
-
-.light-theme thead,
-.light-theme th {
-  background-color: #f8fafc !important;
-  color: #475569 !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-}
-
-.light-theme tbody tr {
-  border-color: #f1f5f9 !important;
-}
-
-.light-theme tbody tr:hover {
-  background-color: #f8fafc !important;
-}
-
-.light-theme button[class*="bg-blue-600"],
-.light-theme button[class*="bg-indigo-600"] {
-  background-color: #059669 !important;
-  border-color: #059669 !important;
-}
-
-.light-theme ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.18);
-}
-
-/* ============================================================
-   CINEMA VIP GOLD DESIGN SYSTEM (OBSIDIAN & GOLD)
-   ============================================================ */
-
-.gold-theme {
-  background-color: #0c0a07 !important;
-  color: #fef3c7 !important;
-  background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245, 158, 11, 0.16), transparent),
-    linear-gradient(180deg, #0d0b07 0%, #090705 100%) !important;
-  background-attachment: fixed !important;
-}
-
-.gold-theme aside {
-  background-color: #110e09 !important;
-  border-color: rgba(245, 158, 11, 0.22) !important;
-}
-
-.gold-theme header {
-  background-color: rgba(14, 11, 7, 0.94) !important;
-  border-color: rgba(245, 158, 11, 0.22) !important;
-}
-
-.gold-theme .glass-card,
-.gold-theme .glass-panel {
-  background: #16120b !important;
-  border: 1px solid rgba(245, 158, 11, 0.2) !important;
-  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.65) !important;
-}
-
-.gold-theme .glass-card:hover {
-  border-color: rgba(245, 158, 11, 0.42) !important;
-}
-
-.gold-theme [class*="bg-[#0"],
-.gold-theme [class*="bg-[#1"] {
-  background-color: #130f0a !important;
-  border-color: rgba(245, 158, 11, 0.2) !important;
-}
-
-.gold-theme input,
-.gold-theme select,
-.gold-theme textarea {
-  background-color: #0e0b07 !important;
-  border-color: rgba(245, 158, 11, 0.26) !important;
-  color: #ffffff !important;
-}
-
-.gold-theme input:focus,
-.gold-theme select:focus,
-.gold-theme textarea:focus {
-  border-color: #f59e0b !important;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22) !important;
-}
-
-.gold-theme button[class*="bg-emerald-600"],
-.gold-theme button[class*="bg-blue-600"],
-.gold-theme button[class*="bg-indigo-600"] {
-  background: #d97706 !important;
-  color: #ffffff !important;
-  border-color: #fbbf24 !important;
-}
-
-.gold-theme [class*="text-emerald-400"],
-.gold-theme [class*="text-blue-400"],
-.gold-theme [class*="text-indigo-400"] {
-  color: #fbbf24 !important;
-}
-
-.gold-theme thead,
-.gold-theme th {
-  background-color: #17120a !important;
-  color: #fde68a !important;
-  border-bottom: 1px solid rgba(245, 158, 11, 0.25) !important;
-}
-
-/* ============================================================
-   FINANCIAL TICKER TAPE
-   ============================================================ */
 
 @keyframes broker-ticker {
   0% {
@@ -413,14 +517,6 @@ table tr:hover {
 .ticker-fade-mask {
   mask-image: linear-gradient(to right, transparent 0%, black 12px, black calc(100% - 12px), transparent 100%);
   -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12px, black calc(100% - 12px), transparent 100%);
-}
-
-/* Smooth transitions & tactile feedback */
-aside,
-header,
-.glass-card,
-.glass-panel {
-  transition: background-color 0.22s var(--ease-out), border-color 0.22s var(--ease-out), box-shadow 0.22s var(--ease-out);
 }
 
 button:active:not(:disabled) {

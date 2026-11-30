@@ -380,42 +380,42 @@ export function HomeSearchModal({
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => {
-                          setTheme("dark");
-                          toast.info("Tema Obsidian Emerald activado");
+                          setTheme("studio");
+                          toast.info("Tema Studio Claro activado");
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                          theme === "dark"
-                            ? "bg-emerald-600/20 border-emerald-500/40 text-emerald-300"
+                          theme === "studio"
+                            ? "studio-solid-btn"
                             : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <Moon className="w-3.5 h-3.5" /> Nocturno
+                        <Sun className="w-3.5 h-3.5" /> Studio Claro
                       </button>
                       <button
                         onClick={() => {
-                          setTheme("light");
-                          toast.info("Tema Claro Ejecutivo activado");
+                          setTheme("midnight");
+                          toast.info("Tema Midnight Carbon activado");
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                          theme === "light"
-                            ? "bg-emerald-600/20 border-emerald-500/40 text-emerald-600"
+                          theme === "midnight"
+                            ? "studio-solid-btn"
                             : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <Sun className="w-3.5 h-3.5" /> Claro
+                        <Moon className="w-3.5 h-3.5" /> Midnight OLED
                       </button>
                       <button
                         onClick={() => {
-                          setTheme("gold");
-                          toast.info("Tema Cinema VIP Gold activado");
+                          setTheme("sand");
+                          toast.info("Tema Editorial Arena activado");
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                          theme === "gold"
-                            ? "bg-amber-500/25 border-amber-500/40 text-amber-200"
+                          theme === "sand"
+                            ? "studio-solid-btn"
                             : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
                         }`}
                       >
-                        <Crown className="w-3.5 h-3.5" /> Cinema Gold
+                        <Crown className="w-3.5 h-3.5" /> Editorial Arena
                       </button>
                     </div>
                   </div>
