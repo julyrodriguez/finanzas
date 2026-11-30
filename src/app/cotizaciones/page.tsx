@@ -6254,6 +6254,11 @@ export default function CotizacionesPage() {
                   })();
 
                   const StatusIcon = theme.icon;
+                  const isCardPopoverOpen =
+                    quickAreaPickerQuoteId === quote.id ||
+                    (Boolean(quote.firebaseId) && quickAreaPickerQuoteId === quote.firebaseId) ||
+                    quickCreatorPickerQuoteId === quote.id ||
+                    (Boolean(quote.firebaseId) && quickCreatorPickerQuoteId === quote.firebaseId);
 
                   return (
                     <motion.div
@@ -6263,8 +6268,10 @@ export default function CotizacionesPage() {
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.96 }}
                       transition={{ duration: 0.22, ease: EASE_OUT }}
-                      whileHover={{ y: -3 }}
-                      className={`group relative flex flex-col justify-between p-5 rounded-3xl border shadow-2xl backdrop-blur-xl transition-all duration-200 overflow-hidden ${theme.border} ${theme.bg}`}
+                      whileHover={isCardPopoverOpen ? undefined : { y: -3 }}
+                      className={`group relative flex flex-col justify-between p-5 rounded-3xl border shadow-2xl backdrop-blur-xl transition-all duration-200 overflow-visible ${
+                        isCardPopoverOpen ? "z-40" : "z-0"
+                      } ${theme.border} ${theme.bg}`}
                     >
                       {/* Barra superior de acento coloreada */}
                       <div className={`h-1 w-full rounded-full mb-3.5 ${theme.accentBar}`} />
