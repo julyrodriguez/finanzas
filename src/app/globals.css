@@ -396,17 +396,57 @@
   border-color: #dfd7ca !important;
 }
 
+/* Harmonize ALL blue / indigo / violet / purple elements in Arena/Dorado theme into Warm Bronze & Espresso */
+.sand-theme [class*="text-indigo-"],
+.sand-theme [class*="text-blue-"],
+.sand-theme [class*="text-violet-"],
+.sand-theme [class*="text-purple-"] {
+  color: #92400e !important;
+}
+
+.sand-theme [class*="border-indigo-"],
+.sand-theme [class*="border-blue-"],
+.sand-theme [class*="border-violet-"],
+.sand-theme [class*="border-purple-"] {
+  border-color: rgba(180, 83, 9, 0.32) !important;
+}
+
+.sand-theme [class*="bg-indigo-500/"],
+.sand-theme [class*="bg-indigo-600/"],
+.sand-theme [class*="bg-blue-500/"],
+.sand-theme [class*="bg-blue-600/"],
+.sand-theme [class*="bg-violet-500/"],
+.sand-theme [class*="bg-purple-500/"],
+.sand-theme [class*="bg-purple-600/"] {
+  background-color: rgba(180, 83, 9, 0.12) !important;
+  border-color: rgba(180, 83, 9, 0.28) !important;
+  color: #92400e !important;
+}
+
+.sand-theme [class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]),
+.sand-theme [class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]),
+.sand-theme [class*="bg-blue-600"]:not([class*="bg-blue-600/"]),
+.sand-theme [class*="bg-blue-500"]:not([class*="bg-blue-500/"]),
+.sand-theme [class*="bg-violet-600"]:not([class*="bg-violet-600/"]),
+.sand-theme [class*="bg-purple-600"]:not([class*="bg-purple-600/"]) {
+  background-color: #b45309 !important;
+  background-image: none !important;
+  border-color: #92400e !important;
+  color: #faf8f4 !important;
+}
+
+.sand-theme [class*="bg-indigo-600"]:not([class*="bg-indigo-600/"]) *,
+.sand-theme [class*="bg-indigo-500"]:not([class*="bg-indigo-500/"]) *,
+.sand-theme [class*="bg-blue-600"]:not([class*="bg-blue-600/"]) *,
+.sand-theme [class*="bg-blue-500"]:not([class*="bg-blue-500/"]) *,
+.sand-theme [class*="bg-violet-600"]:not([class*="bg-violet-600/"]) *,
+.sand-theme [class*="bg-purple-600"]:not([class*="bg-purple-600/"]) * {
+  color: #faf8f4 !important;
+}
+
 .sand-theme .text-teal-300,
 .sand-theme .text-teal-400 {
   color: #0f766e !important;
-}
-.sand-theme .text-purple-300,
-.sand-theme .text-purple-400 {
-  color: #6d28d9 !important;
-}
-.sand-theme .text-blue-300,
-.sand-theme .text-blue-400 {
-  color: #1d4ed8 !important;
 }
 .sand-theme .text-cyan-300,
 .sand-theme .text-cyan-400 {
