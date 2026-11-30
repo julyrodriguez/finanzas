@@ -1330,7 +1330,7 @@ export default function ProveedoresPage() {
       {baseList.length > 0 && (
         <button
           onClick={() => handleOpenChatFree()}
-          className="fixed bottom-6 left-6 lg:left-24 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white text-xs sm:text-sm font-bold shadow-2xl shadow-emerald-600/35 border border-emerald-400/30 transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md"
+          className="fixed bottom-16 left-4 z-40 flex items-center gap-2.5 px-4 py-2.5 rounded-full studio-solid-btn text-white text-xs sm:text-sm font-bold shadow-xl transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md"
           title="Abrir Asistente IA de Proveedores"
         >
           <Sparkles className="w-4 h-4 text-emerald-100 animate-pulse" />

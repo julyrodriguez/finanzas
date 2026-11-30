@@ -204,13 +204,20 @@
   color: #ffffff !important;
 }
 
-/* Preserve active nav pill */
+/* Preserve active nav pill — crisp high-contrast ink & fill */
 .studio-theme .studio-nav-active {
   background-color: #111113 !important;
   color: #ffffff !important;
 }
-.studio-theme .studio-nav-active * {
+.studio-theme .studio-nav-active *,
+.studio-theme .studio-nav-active span,
+.studio-theme .studio-nav-active svg {
   color: #ffffff !important;
+}
+.studio-theme .dock-active-pill {
+  background-color: #111113 !important;
+  background-image: none !important;
+  border-color: #111113 !important;
 }
 
 /* Inputs & Controls */
@@ -327,8 +334,14 @@
   background-color: #fafafa !important;
   color: #09090b !important;
 }
-.midnight-theme .studio-nav-active * {
+.midnight-theme .studio-nav-active *,
+.midnight-theme .studio-nav-active span,
+.midnight-theme .studio-nav-active svg {
   color: #09090b !important;
+}
+.midnight-theme .dock-active-pill {
+  background-color: #fafafa !important;
+  background-image: none !important;
 }
 
 /* ============================================================
@@ -352,23 +365,52 @@
 .sand-theme [class*="bg-slate-900"],
 .sand-theme [class*="bg-slate-950"],
 .sand-theme [class*="bg-zinc-900"],
-.sand-theme [class*="bg-zinc-950"] {
+.sand-theme [class*="bg-zinc-950"],
+.sand-theme [class*="via-[#0"],
+.sand-theme [class*="to-[#0"] {
   background-color: #faf8f4 !important;
   background-image: none !important;
-  border-color: #e2dbd0 !important;
-  box-shadow: 0 2px 12px -4px rgba(28, 25, 23, 0.06) !important;
+  border-color: #ded6c8 !important;
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.04),
+    0 8px 24px -8px rgba(28, 25, 23, 0.07) !important;
 }
 
-.sand-theme [class*="bg-white/"],
-.sand-theme [class*="bg-black/"],
+.sand-theme [class*="bg-white/[0.02]"],
+.sand-theme [class*="bg-white/[0.03]"],
+.sand-theme [class*="bg-white/[0.04]"],
+.sand-theme [class*="bg-white/[0.05]"],
+.sand-theme [class*="bg-white/[0.06]"],
+.sand-theme [class*="bg-white/5"],
+.sand-theme [class*="bg-white/10"],
+.sand-theme [class*="bg-black/30"],
+.sand-theme [class*="bg-black/40"],
+.sand-theme [class*="bg-black/50"],
 .sand-theme [class*="bg-slate-800"],
 .sand-theme [class*="bg-zinc-800"] {
-  background-color: #efeae1 !important;
-  border-color: #e2dbd0 !important;
+  background-color: #f0ebe2 !important;
+  border-color: #dfd7ca !important;
 }
 
 .sand-theme [class*="border-white/"] {
-  border-color: #e2dbd0 !important;
+  border-color: #dfd7ca !important;
+}
+
+.sand-theme .text-teal-300,
+.sand-theme .text-teal-400 {
+  color: #0f766e !important;
+}
+.sand-theme .text-purple-300,
+.sand-theme .text-purple-400 {
+  color: #6d28d9 !important;
+}
+.sand-theme .text-blue-300,
+.sand-theme .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+.sand-theme .text-cyan-300,
+.sand-theme .text-cyan-400 {
+  color: #0e7490 !important;
 }
 
 .sand-theme h1,
@@ -440,8 +482,14 @@
 .sand-theme button[class*="bg-indigo-600"] *,
 .sand-theme button[class*="bg-gradient-to-r"] *,
 .sand-theme .studio-solid-btn *,
-.sand-theme .studio-nav-active * {
+.sand-theme .studio-nav-active *,
+.sand-theme .studio-nav-active span,
+.sand-theme .studio-nav-active svg {
   color: #faf8f4 !important;
+}
+.sand-theme .dock-active-pill {
+  background-color: #1c1917 !important;
+  background-image: none !important;
 }
 
 .sand-theme input,

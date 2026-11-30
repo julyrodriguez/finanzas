@@ -12,7 +12,7 @@ import { CotizacionDetailModal } from "@/components/cotizaciones/CotizacionDetai
 import { AgentGlobalWidget } from "@/components/agent/AgentGlobalWidget";
 import { RadarOperativoDrawer } from "@/components/RadarOperativoDrawer";
 import { markFirestoreDisabled } from "@/lib/firebase";
-import { fetchLiveBnaDolar, BnaDolarData } from "@/lib/bnaService";
+import { fetchLiveBnaAll, BnaAllData } from "@/lib/bnaService";
 import {
   Building2,
   Menu,
@@ -50,8 +50,9 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const router = useRouter();
   const { theme, setTheme, toggleTheme } = useTheme();
 
-  // Live BNA USD rate
-  const [bnaDolar, setBnaDolar] = useState<BnaDolarData | null>(null);
+  // Live BNA rates (USD, EUR, BRL) cycling in bottom-left pill
+  const [bnaAll, setBnaAll] = useState<BnaAllData | null>(null);
+  const [currencyIndex, setCurrencyIndex] = useState(0);
   const [refreshingBna, setRefreshingBna] = useState(false);
 
   // Global Command Palette (⌘K) & Radar Operativo (Alt+R)
@@ -69,8 +70,8 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
   const loadBnaRate = async (force = false) => {
     if (force) setRefreshingBna(true);
     try {
-      const data = await fetchLiveBnaDolar(force);
-      if (data) setBnaDolar(data);
+      const data = await fetchLiveBnaAll(force);
+      if (data) setBnaAll(data);
     } finally {
       if (force) setRefreshingBna(false);
     }
@@ -80,6 +81,14 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
     loadBnaRate(false);
     const interval = setInterval(() => loadBnaRate(true), 5 * 60 * 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Auto-cycle USD -> EUR -> BRL every 4.5 seconds
+  useEffect(() => {
+    const cycle = setInterval(() => {
+      setCurrencyIndex((prev) => (prev + 1) % 3);
+    }, 4500);
+    return () => clearInterval(cycle);
   }, []);
 
   // Global keyboard shortcuts: ⌘K / Ctrl+K, Alt+R, Alt+1..5
@@ -334,7 +343,7 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
           ============================================================ */}
       <div className="sticky top-0 z-30 px-3 sm:px-6 pt-3 pb-2 pointer-events-none">
         <header
-          className={`pointer-events-auto max-w-[1680px] mx-auto h-14 px-2.5 sm:px-3.5 rounded-2xl border backdrop-blur-xl flex items-center justify-between gap-2 transition-all ${
+          className={`relative pointer-events-auto max-w-[1680px] mx-auto h-14 px-2.5 sm:px-3.5 rounded-2xl border backdrop-blur-xl flex items-center justify-between gap-2 transition-all ${
             isDarkSurface
               ? "bg-[#0c0c10]/85 border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.65)]"
               : theme === "sand"
@@ -370,10 +379,10 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
             </Link>
           </div>
 
-          {/* Center: Floating Segmented Pill Navigation (Desktop) */}
+          {/* Center: Mathematically Centered Floating Pill Navigation (Desktop) */}
           <nav
             aria-label="Navegación principal"
-            className={`hidden xl:flex items-center gap-1 p-1 rounded-xl border ${
+            className={`hidden xl:flex xl:absolute xl:left-1/2 xl:-translate-x-1/2 items-center gap-1 p-1 rounded-xl border ${
               isDarkSurface
                 ? "bg-white/[0.04] border-white/8"
                 : theme === "sand"
@@ -394,16 +403,14 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                       ? "studio-nav-active"
                       : isDarkSurface
                       ? "text-zinc-400 hover:text-white"
-                      : "text-zinc-600 hover:text-[#111113]"
+                      : "text-zinc-600 hover:text-zinc-950"
                   }`}
                 >
                   {active && (
                     <motion.div
                       layoutId="top-dock-pill"
                       transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                      className={`absolute inset-0 rounded-lg -z-0 ${
-                        isDarkSurface ? "bg-white" : "bg-[#111113]"
-                      }`}
+                      className="dock-active-pill absolute inset-0 rounded-lg -z-0"
                     />
                   )}
                   <Icon className="w-3.5 h-3.5 relative z-10" />
@@ -413,31 +420,8 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
             })}
           </nav>
 
-          {/* Right: Live USD + Radar + Search + Theme + User */}
+          {/* Right: Radar + Search + Theme + User */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Live BNA USD Pill */}
-            <button
-              type="button"
-              onClick={() => loadBnaRate(true)}
-              title={
-                bnaDolar
-                  ? `Dólar BNA Oficial — Venta: $${bnaDolar.venta.toLocaleString("es-AR")} | Compra: $${bnaDolar.compra.toLocaleString("es-AR")}\nClic para actualizar`
-                  : "Actualizar Dólar BNA"
-              }
-              className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
-                isDarkSurface
-                  ? "bg-white/[0.04] hover:bg-white/[0.08] border-white/10"
-                  : "bg-[#f3f3f0] hover:bg-[#eaeae5] border-[#e5e5e0]"
-              }`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">USD</span>
-              <span className="font-mono font-bold text-emerald-600">
-                {bnaDolar ? `$${bnaDolar.venta.toLocaleString("es-AR")}` : "—"}
-              </span>
-              <RefreshCw className={`w-3 h-3 opacity-50 ${refreshingBna ? "animate-spin" : ""}`} />
-            </button>
-
             {/* Radar Operativo Pill */}
             {!isOrdenesUser && !publicRoute && (
               <button
@@ -742,12 +726,90 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
         )}
       </AnimatePresence>
 
+      {/* Floating Bottom-Left Live BNA Currency Pill (USD ↔ EUR ↔ BRL) */}
+      {(() => {
+        const currencies = [
+          { code: "USD", label: "Dólar BNA", value: bnaAll?.dolarVenta ?? 0, dot: "bg-emerald-500" },
+          { code: "EUR", label: "Euro BNA", value: bnaAll?.euroVenta ?? 0, dot: "bg-indigo-500" },
+          { code: "BRL", label: "Real BNA", value: bnaAll?.realVenta ?? 0, dot: "bg-amber-500" },
+        ];
+        const current = currencies[currencyIndex % currencies.length];
+        const tooltip = bnaAll
+          ? `Cotizaciones BNA Oficial (Venta)\nUSD: $${bnaAll.dolarVenta.toLocaleString("es-AR")} | EUR: $${bnaAll.euroVenta.toLocaleString("es-AR")} | BRL: $${bnaAll.realVenta.toLocaleString("es-AR")}${
+              bnaAll.horaActualizacion ? `\nActualizado: ${bnaAll.horaActualizacion}hs` : ""
+            }\nClic para cambiar moneda`
+          : "Cargando cotizaciones BNA...";
+
+        return (
+          <div className="fixed bottom-4 left-4 z-30 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCurrencyIndex((prev) => (prev + 1) % 3)}
+              title={tooltip}
+              className={`h-10 px-3.5 rounded-full border backdrop-blur-xl flex items-center gap-2.5 text-xs shadow-lg transition-all cursor-pointer overflow-hidden ${
+                isDarkSurface
+                  ? "bg-[#0d0d11]/90 border-white/12 hover:border-white/25"
+                  : theme === "sand"
+                  ? "bg-[#faf8f4]/95 border-[#ded6c8] hover:border-[#c8bfb0]"
+                  : "bg-white/95 border-[#e4e4df] hover:border-zinc-300"
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full shrink-0 ${current.dot} animate-pulse`} />
+              <div className="relative h-5 min-w-[132px] flex items-center overflow-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={current.code}
+                    initial={{ y: 12, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -12, opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                      {current.label}
+                    </span>
+                    <span className="font-mono font-extrabold text-emerald-600">
+                      {current.value > 0 ? `$${current.value.toLocaleString("es-AR")}` : "—"}
+                    </span>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+              <span className="flex items-center gap-0.5 shrink-0">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className={`w-1 h-1 rounded-full transition-all ${
+                      currencyIndex === i ? "bg-indigo-500 scale-125" : "bg-zinc-400/40"
+                    }`}
+                  />
+                ))}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => loadBnaRate(true)}
+              title="Actualizar cotizaciones BNA"
+              className={`h-10 w-10 rounded-full border backdrop-blur-xl flex items-center justify-center shadow-lg transition-all cursor-pointer ${
+                isDarkSurface
+                  ? "bg-[#0d0d11]/90 border-white/12 hover:border-white/25"
+                  : theme === "sand"
+                  ? "bg-[#faf8f4]/95 border-[#ded6c8]"
+                  : "bg-white/95 border-[#e4e4df]"
+              }`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 opacity-60 ${refreshingBna ? "animate-spin text-indigo-500 opacity-100" : ""}`} />
+            </button>
+          </div>
+        );
+      })()}
+
       {/* Radar Operativo Slide-Over Drawer */}
       {!publicRoute && !isOrdenesUser && (
         <RadarOperativoDrawer
           isOpen={radarOpen}
           onClose={() => setRadarOpen(false)}
-          bnaVenta={bnaDolar?.venta || 1400}
+          bnaVenta={bnaAll?.dolarVenta || 1400}
           onAlertCountChange={setRadarAlerts}
         />
       )}
