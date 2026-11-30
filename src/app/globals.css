@@ -2,6 +2,8 @@
 
 @layer base {
   :root {
+    --font-geist-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-geist-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     --bg-canvas: #09090b;
     --bg-surface: #111114;
     --bg-elevated: #18181c;
