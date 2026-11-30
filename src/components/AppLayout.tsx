@@ -771,21 +771,6 @@ export function AppLayout({ title, subtitle, children, publicRoute = false }: Ap
                 ))}
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => loadBnaRate(true)}
-              title="Actualizar cotizaciones BNA"
-              className={`h-10 w-10 rounded-full border backdrop-blur-xl flex items-center justify-center shadow-lg transition-all cursor-pointer ${
-                isDarkSurface
-                  ? "bg-[#0d0d11]/90 border-white/12 hover:border-white/25"
-                  : theme === "sand"
-                  ? "bg-[#faf8f4]/95 border-[#ded6c8]"
-                  : "bg-white/95 border-[#e4e4df]"
-              }`}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 opacity-60 ${refreshingBna ? "animate-spin text-indigo-500 opacity-100" : ""}`} />
-            </button>
           </div>
         );
       })()}

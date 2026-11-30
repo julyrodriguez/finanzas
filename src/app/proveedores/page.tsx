@@ -876,25 +876,10 @@ export default function ProveedoresPage() {
 
   return (
     <AppLayout title="Registro y Buscador de Proveedores" subtitle="Cinemark & Hoyts">
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-        
-        {/* Hero Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold mb-2">
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Compras & Contrataciones • Base Centralizada MongoDB</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
-              Registro & Buscador de Proveedores
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
-              Padrón inteligente de proveedores con asimilación automática de nombres en cotizaciones, múltiples correos de contacto, LinkedIn, ubicación e historial de comparativas.
-            </p>
-          </div>
-
-          {/* Segmented Tab Switcher */}
-          <div className="flex items-center p-1 bg-slate-950/90 rounded-2xl border border-white/[0.08] self-start md:self-auto shadow-inner flex-wrap sm:flex-nowrap gap-1">
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-2 space-y-5">
+        {/* Segmented Tab Switcher (sin título repetido) */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center p-1 bg-slate-950/90 rounded-2xl border border-white/[0.08] shadow-inner flex-wrap sm:flex-nowrap gap-1">
             {/* Tab: Registro Central */}
             <button
               onClick={() => setActiveTab("registry")}

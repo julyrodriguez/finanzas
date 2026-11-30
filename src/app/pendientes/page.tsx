@@ -929,21 +929,13 @@ export default function PendientesPage() {
       </div>
 
       <div className="max-w-7xl mx-auto space-y-6 pb-16">
-        {/* TOP BAR / DASHBOARD HEADER */}
-        <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-3xl bg-[#0d1220]/80 border border-white/[0.08] shadow-2xl backdrop-blur-xl">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-                Flujo de Pendientes
-              </h1>
-              <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
-                {pendingCount} activos
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">
-              Control circular de etapas, seguimiento y cumplimiento de tareas.
-            </p>
+        {/* COMPACT ACTION BAR (sin título repetido) */}
+        <section className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+              {pendingCount} activos
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5">
