@@ -291,6 +291,41 @@ export default function CotizacionesPage() {
         }
       })
       .catch(() => {});
+
+    // Support opening a new pre-linked quote directly from Pendientes ("Cotizar")
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const pId = params.get("pendienteId");
+      const pTitulo = params.get("pendienteTitulo");
+      if (pId) {
+        setCurrentQuoteId(null);
+        setQuoteName(pTitulo ? `Cotización: ${pTitulo}` : "Nueva Cotización " + new Date().toLocaleDateString("es-AR"));
+        setNotes("");
+        setStatus("borrador");
+        setWinningProviderId("");
+        setSentAt("");
+        setEntregado(false);
+        setEntregadoAt("");
+        setEntregadoNotas("");
+        setQuotePendienteId(pId);
+        setQuotePendienteTitulo(pTitulo || "");
+        setItems([]);
+        setProviders([]);
+        setHasActiveQuote(true);
+        setActiveTab("editor");
+        fetchLiveBnaDolar(true)
+          .then((data) => {
+            if (data?.venta && data.venta > 0) {
+              setLiveBnaRate(data.venta);
+              setExchangeRate(data.venta);
+            }
+          })
+          .catch(() => {});
+        window.history.replaceState({}, "", "/cotizaciones");
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   const handleFetchBnaRate = async (silent = false) => {

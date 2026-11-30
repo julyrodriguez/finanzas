@@ -48,7 +48,7 @@ interface AppLayoutProps {
 export function AppLayout({ title, subtitle, children, publicRoute = false }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [isPinned, setIsPinned] = useState(true);
+  const [isPinned, setIsPinned] = useState(false);
   const isExpanded = isPinned || isHovered;
   const pathname = usePathname();
   const router = useRouter();

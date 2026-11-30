@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { AppLayout } from "@/components/AppLayout";
 import { getFirebaseDb, isFirestoreDisabled, handleFirestoreError } from "@/lib/firebase";
@@ -38,6 +39,12 @@ import {
   ArrowUpRight,
   RefreshCw,
   ChevronDown,
+  Copy,
+  Scale,
+  LayoutGrid,
+  List,
+  CalendarPlus,
+  CheckCheck,
 } from "lucide-react";
 
 // Emil Kowalski animation curves
@@ -197,9 +204,14 @@ export default function PendientesPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Filter & Search
+  const router = useRouter();
   const [filterStatus, setFilterStatus] = useState<"pendientes" | "completados" | "todos">("pendientes");
   const [filterPriority, setFilterPriority] = useState<"todas" | "alta" | "media" | "baja">("todas");
   const [sortBy, setSortBy] = useState<"prioridad" | "fechaLimite" | "recientes">("prioridad");
+  const [quickFilter, setQuickFilter] = useState<"none" | "vencidos" | "hoy" | "alta">("none");
+  const [viewLayout, setViewLayout] = useState<"grid" | "list">("grid");
+  const [inlineStepMap, setInlineStepMap] = useState<Record<string, string>>({});
+  const [showInlineStepFor, setShowInlineStepFor] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Modals
@@ -357,6 +369,16 @@ export default function PendientesPage() {
       );
     }
 
+    // Quick KPI filters
+    const todayStr = new Date().toISOString().split("T")[0];
+    if (quickFilter === "vencidos") {
+      list = list.filter((i) => !i.completado && Boolean(i.fechaLimite) && (i.fechaLimite as string) < todayStr);
+    } else if (quickFilter === "hoy") {
+      list = list.filter((i) => !i.completado && i.fechaLimite === todayStr);
+    } else if (quickFilter === "alta") {
+      list = list.filter((i) => !i.completado && i.prioridad === "alta");
+    }
+
     // Sort by selected criteria
     const pWeight = { alta: 0, media: 1, baja: 2 };
     return [...list].sort((a, b) => {
@@ -372,7 +394,143 @@ export default function PendientesPage() {
       if (wa !== wb) return wa - wb;
       return getTimestampSeconds(b.createdAt) - getTimestampSeconds(a.createdAt);
     });
-  }, [items, filterStatus, filterPriority, sortBy, searchQuery]);
+  }, [items, filterStatus, filterPriority, quickFilter, sortBy, searchQuery]);
+
+  // KPI Counters for quick summary bar
+  const kpiStats = useMemo(() => {
+    const todayStr = new Date().toISOString().split("T")[0];
+    let vencidos = 0;
+    let venceHoy = 0;
+    let alta = 0;
+    items.forEach((i) => {
+      if (i.completado) return;
+      if (i.prioridad === "alta") alta++;
+      if (i.fechaLimite) {
+        if (i.fechaLimite < todayStr) vencidos++;
+        else if (i.fechaLimite === todayStr) venceHoy++;
+      }
+    });
+    return { vencidos, venceHoy, alta };
+  }, [items]);
+
+  // Quick add step inline directly from card
+  const handleQuickAddStep = async (pendienteId: string) => {
+    const title = (inlineStepMap[pendienteId] || "").trim();
+    if (!title) return;
+    const parent = items.find((i) => i.id === pendienteId);
+    if (!parent) return;
+
+    const nowIso = new Date().toISOString();
+    const newStep: Etapa = {
+      id: `step-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      titulo: title,
+      completado: false,
+      createdAt: nowIso,
+      completedAt: null,
+    };
+    const updatedEtapas = [...(parent.etapas || []), newStep];
+
+    setItems((prev) =>
+      prev.map((p) => (p.id === pendienteId ? { ...p, etapas: updatedEtapas } : p))
+    );
+    setInlineStepMap((prev) => ({ ...prev, [pendienteId]: "" }));
+    setShowInlineStepFor(null);
+    addToast("Paso agregado al pendiente", "success");
+
+    try {
+      await syncPendienteToMongo({ id: pendienteId, etapas: updatedEtapas });
+      const db = getFirebaseDb();
+      if (db && !isFirestoreDisabled()) {
+        updateDoc(doc(db, "pendientes", pendienteId), { etapas: updatedEtapas }).catch(() => {});
+      }
+    } catch {
+      addToast("Error guardando el paso", "error");
+    }
+  };
+
+  // Quick snooze deadline (+1d or +7d)
+  const handleSnoozeDeadline = async (item: Pendiente, days: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const today = new Date();
+    const baseDate =
+      item.fechaLimite && item.fechaLimite >= today.toISOString().split("T")[0]
+        ? new Date(`${item.fechaLimite}T12:00:00`)
+        : today;
+    baseDate.setDate(baseDate.getDate() + days);
+    const nextDateStr = baseDate.toISOString().split("T")[0];
+
+    setItems((prev) =>
+      prev.map((p) => (p.id === item.id ? { ...p, fechaLimite: nextDateStr } : p))
+    );
+    addToast(`Vencimiento movido a ${nextDateStr}`, "info");
+
+    try {
+      await syncPendienteToMongo({ id: item.id, fechaLimite: nextDateStr });
+      const db = getFirebaseDb();
+      if (db && !isFirestoreDisabled()) {
+        updateDoc(doc(db, "pendientes", item.id), { fechaLimite: nextDateStr }).catch(() => {});
+      }
+    } catch {
+      addToast("Error actualizando fecha", "error");
+    }
+  };
+
+  // Duplicate pendiente for recurring workflows
+  const handleDuplicatePendiente = async (item: Pendiente, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const nowIso = new Date().toISOString();
+    const db = getFirebaseDb();
+    let generatedId = `pend-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    if (db && !isFirestoreDisabled()) {
+      try {
+        generatedId = doc(collection(db, "pendientes")).id;
+      } catch {}
+    }
+
+    const clonedEtapas: Etapa[] = (item.etapas || []).map((st, idx) => ({
+      id: `step-${Date.now()}-${idx}`,
+      titulo: st.titulo,
+      completado: false,
+      createdAt: nowIso,
+      completedAt: null,
+    }));
+
+    const cloned: Pendiente = {
+      id: generatedId,
+      titulo: `${item.titulo} (Copia)`,
+      descripcion: item.descripcion || "",
+      prioridad: item.prioridad || "media",
+      fechaLimite: null,
+      completado: false,
+      creadoPor: getCleanUsername(),
+      createdAt: Timestamp.now(),
+      completedAt: null,
+      etapas: clonedEtapas,
+    };
+
+    setItems((prev) => [cloned, ...prev]);
+    addToast(`Pendiente duplicado (${clonedEtapas.length} pasos)`, "success");
+
+    try {
+      await syncPendienteToMongo(cloned);
+      if (db && !isFirestoreDisabled()) {
+        setDoc(doc(db, "pendientes", generatedId), {
+          ...cloned,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    } catch {
+      addToast("Error al guardar copia", "error");
+    }
+  };
+
+  // Open new quote pre-linked to this pendiente
+  const handleGoQuote = (item: Pendiente, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    router.push(
+      `/cotizaciones?pendienteId=${encodeURIComponent(item.id)}&pendienteTitulo=${encodeURIComponent(item.titulo)}`
+    );
+  };
 
   // Handle open edit modal
   const openEditModal = (item: Pendiente) => {
@@ -800,12 +958,91 @@ export default function PendientesPage() {
             <motion.button
               whileTap={{ scale: 0.97 }}
               onClick={() => setIsNewModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-violet-600 text-white font-semibold text-xs shadow-lg shadow-indigo-600/20 hover:shadow-indigo-600/35 border border-white/10 cursor-pointer transition-shadow"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold text-xs shadow-lg shadow-emerald-600/20 hover:brightness-110 border border-white/10 cursor-pointer transition-all"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Nuevo Pendiente</span>
             </motion.button>
           </div>
+        </section>
+
+        {/* CLICKABLE KPI SUMMARY STRIP */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setFilterStatus("pendientes");
+              setQuickFilter((prev) => (prev === "vencidos" ? "none" : "vencidos"));
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              quickFilter === "vencidos"
+                ? "bg-rose-500/15 border-rose-500/50 shadow-md shadow-rose-500/10"
+                : "bg-[#111114] border-white/[0.08] hover:border-rose-500/35"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <span>Vencidos</span>
+              <AlertCircle className="w-3.5 h-3.5 text-rose-400" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono text-white mt-1">{kpiStats.vencidos}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFilterStatus("pendientes");
+              setQuickFilter((prev) => (prev === "hoy" ? "none" : "hoy"));
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              quickFilter === "hoy"
+                ? "bg-amber-500/15 border-amber-500/50 shadow-md shadow-amber-500/10"
+                : "bg-[#111114] border-white/[0.08] hover:border-amber-500/35"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <span>Vencen Hoy</span>
+              <Clock className="w-3.5 h-3.5 text-amber-400" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono text-white mt-1">{kpiStats.venceHoy}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFilterStatus("pendientes");
+              setQuickFilter((prev) => (prev === "alta" ? "none" : "alta"));
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              quickFilter === "alta"
+                ? "bg-orange-500/15 border-orange-500/50 shadow-md shadow-orange-500/10"
+                : "bg-[#111114] border-white/[0.08] hover:border-orange-500/35"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <span>Prioridad Alta</span>
+              <Flame className="w-3.5 h-3.5 text-orange-400" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono text-white mt-1">{kpiStats.alta}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setQuickFilter("none");
+              setFilterStatus((prev) => (prev === "completados" ? "pendientes" : "completados"));
+            }}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              filterStatus === "completados"
+                ? "bg-emerald-500/15 border-emerald-500/50 shadow-md shadow-emerald-500/10"
+                : "bg-[#111114] border-white/[0.08] hover:border-emerald-500/35"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <span>Completados</span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            </div>
+            <p className="text-2xl font-extrabold font-mono text-white mt-1">{completedCount}</p>
+          </button>
         </section>
 
         {/* CONTROLS: Segmented Tabs & Search */}
@@ -894,6 +1131,30 @@ export default function PendientesPage() {
               <option value="fechaLimite">Orden: Vencimiento</option>
               <option value="recientes">Orden: Recientes</option>
             </select>
+
+            {/* Grid / Compact List Toggle */}
+            <div className="inline-flex p-0.5 rounded-xl bg-[#090d18] border border-white/[0.08] shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewLayout("grid")}
+                title="Vista en tarjetas"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewLayout === "grid" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout("list")}
+                title="Vista en lista compacta"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewLayout === "list" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </section>
 
@@ -933,6 +1194,120 @@ export default function PendientesPage() {
                 <span>Crear nuevo</span>
               </motion.button>
             )}
+          </div>
+        ) : viewLayout === "list" ? (
+          <div className="rounded-2xl bg-[#111114] border border-white/[0.08] overflow-hidden shadow-lg">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    <th className="py-3 px-4 w-10"></th>
+                    <th className="py-3 px-3">Pendiente</th>
+                    <th className="py-3 px-3">Prioridad</th>
+                    <th className="py-3 px-3">Progreso</th>
+                    <th className="py-3 px-3">Vencimiento</th>
+                    <th className="py-3 px-4 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] text-xs">
+                  {filteredItems.map((item) => {
+                    const etapas = item.etapas || [];
+                    const completedStepsCount = etapas.filter((e) => e.completado).length;
+                    const totalSteps = etapas.length;
+                    const pInfo = priorityMeta[item.prioridad] || priorityMeta.media;
+                    const todayStr = new Date().toISOString().split("T")[0];
+                    const isOverdue = !item.completado && Boolean(item.fechaLimite) && (item.fechaLimite as string) < todayStr;
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => openEditModal(item)}
+                        className="hover:bg-white/[0.03] transition-colors cursor-pointer"
+                      >
+                        <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePendiente(item.id, item.completado, e)}
+                            className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
+                              item.completado
+                                ? "bg-emerald-500 border-emerald-400 text-slate-950"
+                                : "bg-white/[0.04] border-white/[0.14] text-zinc-400 hover:border-emerald-400"
+                            }`}
+                          >
+                            {item.completado ? <Check className="w-3 h-3 stroke-[3]" /> : <Circle className="w-3 h-3" />}
+                          </button>
+                        </td>
+                        <td className="py-3 px-3">
+                          <div className={`font-semibold text-white truncate max-w-[300px] ${item.completado ? "line-through text-zinc-500" : ""}`}>
+                            {item.titulo}
+                          </div>
+                          {item.cotizacionesIds && item.cotizacionesIds.length > 0 && (
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 mt-0.5">
+                              <Scale className="w-2.5 h-2.5" />
+                              {item.cotizacionesIds.length} cotización(es) vinculada(s)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase ${pInfo.badge}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${pInfo.dot}`} />
+                            {pInfo.label}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-zinc-300">
+                          {totalSteps > 0 ? `${completedStepsCount}/${totalSteps} pasos` : "Sin pasos"}
+                        </td>
+                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-1.5">
+                            <span className={`font-mono text-[11px] ${isOverdue ? "text-rose-400 font-bold" : "text-zinc-400"}`}>
+                              {item.fechaLimite || "Sin fecha"}
+                            </span>
+                            {!item.completado && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleSnoozeDeadline(item, 1, e)}
+                                title="Posponer 1 día"
+                                className="px-1.5 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.1] text-[10px] text-zinc-300 cursor-pointer"
+                              >
+                                +1d
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={(e) => handleGoQuote(item, e)}
+                              title="Crear cotización vinculada a este pendiente"
+                              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Scale className="w-3 h-3" />
+                              <span>Cotizar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleDuplicatePendiente(item, e)}
+                              title="Duplicar pendiente"
+                              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleDeletePendiente(item.id, e)}
+                              title="Eliminar pendiente"
+                              className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
           <motion.div
@@ -976,19 +1351,41 @@ export default function PendientesPage() {
                             const isOverdue = !item.completado && item.fechaLimite < todayStr;
                             const isToday = !item.completado && item.fechaLimite === todayStr;
                             return (
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
-                                  isOverdue
-                                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                                    : isToday
-                                    ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                                    : "bg-indigo-500/10 text-indigo-300 border-indigo-500/25"
-                                }`}
-                                title="Fecha límite"
-                              >
-                                <Calendar className="w-2.5 h-2.5" />
-                                {isOverdue ? `Vencido ${item.fechaLimite}` : isToday ? "Vence Hoy" : item.fechaLimite}
-                              </span>
+                              <div className="inline-flex items-center gap-1">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${
+                                    isOverdue
+                                      ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                                      : isToday
+                                      ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                                      : "bg-indigo-500/10 text-indigo-300 border-indigo-500/25"
+                                  }`}
+                                  title="Fecha límite"
+                                >
+                                  <Calendar className="w-2.5 h-2.5" />
+                                  {isOverdue ? `Vencido ${item.fechaLimite}` : isToday ? "Vence Hoy" : item.fechaLimite}
+                                </span>
+                                {(isOverdue || isToday) && (
+                                  <div className="inline-flex items-center gap-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleSnoozeDeadline(item, 1, e)}
+                                      title="Posponer +1 día"
+                                      className="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[9px] font-bold text-zinc-300 cursor-pointer"
+                                    >
+                                      +1d
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleSnoozeDeadline(item, 7, e)}
+                                      title="Posponer +1 semana"
+                                      className="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[9px] font-bold text-zinc-300 cursor-pointer"
+                                    >
+                                      +7d
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             );
                           })()}
                           {item.completado && (
@@ -1192,16 +1589,103 @@ export default function PendientesPage() {
                           )}
                         </div>
                       ) : (
-                        <div className="pt-2 border-t border-white/[0.05] flex items-center gap-2 text-[11px] text-slate-500">
-                          <Circle className="w-3 h-3 text-slate-600" />
-                          <span>Sin pasos definidos</span>
+                        <div className="pt-2 border-t border-white/[0.05] flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="flex items-center gap-1.5">
+                            <Circle className="w-3 h-3 text-slate-600" />
+                            <span>Sin pasos definidos</span>
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Inline Quick Step Add (no modal needed) */}
+                      {!item.completado && (
+                        <div className="pt-1" onClick={(e) => e.stopPropagation()}>
+                          {showInlineStepFor === item.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                autoFocus
+                                value={inlineStepMap[item.id] || ""}
+                                onChange={(e) =>
+                                  setInlineStepMap((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleQuickAddStep(item.id);
+                                  } else if (e.key === "Escape") {
+                                    setShowInlineStepFor(null);
+                                  }
+                                }}
+                                placeholder="Nuevo paso rápido + Enter..."
+                                className="flex-1 px-2.5 py-1 text-[11px] rounded-lg bg-[#0b0b0e] border border-emerald-500/40 text-white placeholder:text-zinc-500 outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleQuickAddStep(item.id)}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                +
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowInlineStepFor(null)}
+                                className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setShowInlineStepFor(item.id)}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-zinc-400 hover:text-emerald-400 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Agregar paso rápido</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Smart Auto-Complete Banner when all steps are finished */}
+                      {!item.completado && totalSteps > 0 && completedStepsCount === totalSteps && (
+                        <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5">
+                            <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>¡Todos los pasos listos!</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePendiente(item.id, item.completado, e)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer shrink-0"
+                          >
+                            Completar
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Linked Cotizaciones Badge */}
+                      {item.cotizacionesIds && item.cotizacionesIds.length > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              router.push("/cotizaciones");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300 cursor-pointer transition-colors"
+                          >
+                            <Scale className="w-3 h-3" />
+                            <span>{item.cotizacionesIds.length} cotización(es) vinculada(s)</span>
+                          </button>
                         </div>
                       )}
                     </div>
 
                     {/* Card Footer Actions */}
-                    <div className="pt-3.5 mt-3.5 border-t border-white/[0.06] flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
+                    <div className="pt-3.5 mt-3.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
                         <CircularProgressRing
                           completed={completedStepsCount}
                           total={totalSteps}
@@ -1211,19 +1695,40 @@ export default function PendientesPage() {
                         />
                         <span className="text-[10px] text-slate-500">
                           {totalSteps > 0
-                            ? `${Math.round((completedStepsCount / totalSteps) * 100)}% completado`
-                            : "0% completado"}
+                            ? `${Math.round((completedStepsCount / totalSteps) * 100)}%`
+                            : "0%"}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1">
+                        {!item.completado && (
+                          <motion.button
+                            whileTap={{ scale: 0.94 }}
+                            onClick={(e) => handleGoQuote(item, e)}
+                            title="Crear nueva cotización vinculada a este pendiente"
+                            className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-[11px] font-semibold text-emerald-300 border border-emerald-500/25 transition-colors flex items-center gap-1 cursor-pointer"
+                          >
+                            <Scale className="w-3 h-3" />
+                            <span>Cotizar</span>
+                          </motion.button>
+                        )}
+
                         <motion.button
                           whileTap={{ scale: 0.94 }}
                           onClick={() => openEditModal(item)}
-                          className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] font-semibold text-slate-300 hover:text-white border border-white/[0.06] transition-colors flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[11px] font-semibold text-slate-300 hover:text-white border border-white/[0.06] transition-colors flex items-center gap-1 cursor-pointer"
                         >
-                          <Edit3 className="w-3 h-3 text-indigo-400" />
+                          <Edit3 className="w-3 h-3 text-emerald-400" />
                           <span>Editar</span>
+                        </motion.button>
+
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          onClick={(e) => handleDuplicatePendiente(item, e)}
+                          title="Duplicar pendiente"
+                          className="p-1 rounded-lg text-slate-500 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
                         </motion.button>
 
                         <motion.button
